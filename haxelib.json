@@ -4,9 +4,9 @@
     "license": "MIT",
     "tags": ["narrative", "language", "fiction", "writing", "interactive"],
     "description": "Open-source scripting language for writing interactive fiction",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "classPath": "src/",
-    "releasenote": "When blocks, story metadata and IFID, plurals by language with count thresholds, names in any language, child interpreters and French in the editor tools.",
+    "releasenote": "Improved when block thresholds, lsp fixes",
     "contributors": ["jeremyfa"],
     "dependencies": {}
   }
