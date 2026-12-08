@@ -140,7 +140,9 @@ class AstUtils {
      * and `true` (a rule always eligible) counts 0, as it requires nothing. It
      * depends only on how the rule is written, and any
      * strategy can use it: the default one plays the eligible rule with the most
-     * criteria, and custom strategies receive it as `criteria`.
+     * criteria, and custom strategies receive it as `criteria`. Among rules
+     * with as many criteria, the default strategy leaves out the ones outranked
+     * by a rule with stricter thresholds, see Lens.whenOutrankers.
      */
     public static function whenRuleScore(rule:NWhenRule):Int {
         return rule.condition == null ? 0 : andClauseCount(rule.condition);

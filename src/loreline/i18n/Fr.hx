@@ -132,8 +132,7 @@ class Fr {
         'Duplicate beat with name: {name}' => 'Le beat {name} est déclaré deux fois',
         'Invalid choice option' => 'Option de choix invalide',
         'Unknown when strategy: {strategy}' => 'Stratégie inconnue pour when : {strategy}',
-        'Strategy {strategy} returned {value}, expected -1 or the index of an eligible rule' => 'La stratégie {strategy} a renvoyé {value} au lieu de -1 ou de l\'index d\'une règle éligible',
-        'Strategy {strategy} returned {index}, which is not an eligible rule' => 'La stratégie {strategy} a renvoyé {index}, mais cette règle n\'est pas éligible',
+        'Strategy {strategy} returned {value}, expected -1 or the index of a rule' => 'La stratégie {strategy} a renvoyé {value} au lieu de -1 ou de l\'index d\'une règle',
         'Invalid assignment operator' => 'Opérateur d\'assignation invalide',
         'Invalid dynamic beat target: {value}' => '{value} ne désigne pas un beat',
         "Beat {name} can't be reached from here. Store a reference (ref = {name}) where it is visible to use it elsewhere." => "Le beat {name} n'est pas accessible d'ici. Gardez une référence (ref = {name}) là où il est visible pour l'utiliser ailleurs.",
@@ -205,7 +204,6 @@ class Fr {
         "No name \"{name}\" here. To show the value of {before} followed by {after}, write ${{{before}}}{after}." => "Il n'y a pas de nom \"{name}\" ici. Pour afficher {before} puis {after}, écrivez ${{{before}}}{after}.",
         'Unknown strategy: {strategy}. Use first, pick, or the name of a function. A function provided by the app running the story can be declared with `function {strategy}(rules)`.' => "Stratégie inconnue : {strategy}. Utilisez first, pick ou le nom d'une fonction. Une fonction fournie par l'application se déclare avec `function {strategy}(rules)`.",
         'This `-` is read as a minus sign in the condition. To play this rule only once, put a space after it: `- `.' => "Collé à la condition, ce `-` est lu comme un signe moins. Pour ne jouer cette règle qu'une fois, ajoutez une espace après : `- `.",
-        'With the default strategy, rules that compare `{value}` with a number and have as many criteria tie: the one played longest ago wins, not the first that matches. Use `when first` for thresholds.' => "Avec la stratégie par défaut, les règles qui comparent `{value}` à un nombre avec autant de critères sont à égalité : c'est celle jouée il y a le plus longtemps qui gagne, pas la première qui correspond. Pour des seuils, utilisez `when first`.",
 
     ];
 

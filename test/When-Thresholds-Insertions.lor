@@ -1,0 +1,113 @@
+// Thresholds and insertions: rules brought together by insertions outrank each
+// other like the rules of one block, as long as they compare the same
+// variable. It works within an inserted block, between a block and the block
+// it inserts, and between two insertions.
+
+state
+  gold: 200
+
+beat Start
+  // Within an inserted block
+  Inside()
+  Inside()
+  Inside()
+  Inside done.
+
+  // Between a block and the block it inserts
+  Across()
+  Across()
+  gold = 100
+  Across()
+  Across done.
+
+  // Between two insertions
+  gold = 200
+  Both()
+  Both()
+  gold = 100
+  Both()
+  Both done.
+
+  // A temporary state of the inserting beat is read by the inserted beat
+  // too: it is the same variable for both
+  gold = 200
+  Shared()
+  Shared()
+  Shared()
+
+beat Inside
+  when
+    + Wealth
+    true
+      Nothing to say.
+
+beat Across
+  when
+    + Low
+    gold > 150
+      Above 150.
+
+beat Both
+  when
+    + Low
+    + High
+
+beat Shared
+  new state
+    gold: 20
+  when
+    + Wealth
+    gold > 15
+      Above 15 here.
+
+beat Wealth
+  when
+    gold > 10
+      Comfortable.
+    gold > 100
+      Rich.
+
+beat High
+  when
+    gold > 120
+      Above 120.
+
+beat Low
+  when
+    gold > 20
+      Above 20.
+
+/*
+<test>
+- expected: |
+    ~ Rich.
+
+    ~ Rich.
+
+    ~ Rich.
+
+    ~ Inside done.
+
+    ~ Above 150.
+
+    ~ Above 150.
+
+    ~ Above 20.
+
+    ~ Across done.
+
+    ~ Above 120.
+
+    ~ Above 120.
+
+    ~ Above 20.
+
+    ~ Both done.
+
+    ~ Above 15 here.
+
+    ~ Above 15 here.
+
+    ~ Above 15 here.
+</test>
+*/

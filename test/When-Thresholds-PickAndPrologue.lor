@@ -1,0 +1,99 @@
+// Thresholds brought by an insertion, in two more situations: an inserted beat
+// that changes the compared value before its when block, and `when pick`, which
+// draws among every eligible rule, the outranked ones included.
+
+state
+  gold: 50
+
+beat Start
+  // The inserted beat raises the value before its rules are compared
+  Bump()
+  gold = -50
+  Bump()
+  Bump()
+  Bump done.
+
+  // Each inserted block reads the value as it is when it is collected. The
+  // rules still outrank each other: they compare the same variable
+  gold = 60
+  Mixed()
+  Mixed()
+  Mixed()
+  Mixed done.
+
+  // `pick` ignores which rule is stricter
+  gold = 200
+  seed_random(5)
+  Lucky()
+  Lucky()
+  Lucky()
+  Lucky()
+  Lucky()
+  Lucky()
+  Lucky()
+  Lucky()
+
+beat Bump
+  when
+    + Raise
+
+beat Mixed
+  when
+    + Deep
+    + Raise
+
+beat Lucky
+  when pick
+    + Deep
+
+beat Raise
+  gold += 100
+  when
+    gold > 10
+      Raised fine.
+    gold > 100
+      Raised rich.
+
+beat Deep
+  when
+    gold > 50
+      Deep well off.
+    gold > 100
+      Deep rich.
+
+/*
+<test>
+- expected: |
+    ~ Raised rich.
+
+    ~ Raised fine.
+
+    ~ Raised rich.
+
+    ~ Bump done.
+
+    ~ Raised rich.
+
+    ~ Deep rich.
+
+    ~ Raised rich.
+
+    ~ Mixed done.
+
+    ~ Deep well off.
+
+    ~ Deep rich.
+
+    ~ Deep rich.
+
+    ~ Deep well off.
+
+    ~ Deep rich.
+
+    ~ Deep well off.
+
+    ~ Deep well off.
+
+    ~ Deep well off.
+</test>
+*/

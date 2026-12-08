@@ -417,7 +417,10 @@ end
 -- @param options table|nil Optional table with fields:
 --   `functions` (table), `strict_access` (bool), `translations` (table),
 --   `prepare_caches` (bool, prepares the caches before the script starts, like
---   `Interpreter:prepare_caches()`).
+--   `Interpreter:prepare_caches()`), `dynamic_fields` (bool, true when the
+--   objects that hold fields may hold names the script doesn't declare for
+--   them; when false, the default, the interpreter takes shortcuts from what
+--   the script declares to run faster).
 -- @return Interpreter The running Interpreter instance.
 function M.play(script, handle_dialogue, handle_choice, handle_finish, beat_name, options)
     local hx_options = nil
@@ -428,11 +431,13 @@ function M.play(script, handle_dialogue, handle_choice, handle_finish, beat_name
                 strictAccess = options.strict_access ~= nil,
                 translations = options.translations ~= nil,
                 prepareCaches = options.prepare_caches ~= nil,
+                dynamicFields = options.dynamic_fields ~= nil,
             },
             functions = wrap_functions(options.functions),
             strictAccess = options.strict_access or false,
             translations = options.translations,
             prepareCaches = options.prepare_caches or false,
+            dynamicFields = options.dynamic_fields or false,
         })
     end
 
@@ -465,11 +470,13 @@ function M.resume(script, handle_dialogue, handle_choice, handle_finish, save_da
                 strictAccess = options.strict_access ~= nil,
                 translations = options.translations ~= nil,
                 prepareCaches = options.prepare_caches ~= nil,
+                dynamicFields = options.dynamic_fields ~= nil,
             },
             functions = wrap_functions(options.functions),
             strictAccess = options.strict_access or false,
             translations = options.translations,
             prepareCaches = options.prepare_caches or false,
+            dynamicFields = options.dynamic_fields or false,
         })
     end
 

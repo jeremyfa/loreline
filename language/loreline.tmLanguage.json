@@ -2222,7 +2222,7 @@
             "patterns": [
                 {
                     "name": "keyword.control.loreline",
-                    "match": "\\b(if|else|new|and|or|while|do|try|catch|for|switch|case|class|enum|abstract|return|throw|default|break|continue|as|is|in|var)\\b"
+                    "match": "\\b(if|else|new|and|or|while|do|try|catch|for|switch|case|class|enum|abstract|return|throw|default|break|continue|as|is|not|in|var)\\b"
                 }
             ]
         },

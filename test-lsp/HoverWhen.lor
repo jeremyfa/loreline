@@ -26,6 +26,14 @@ beat Start
     true
       Chosen.
 
+  when
+    gold > 100
+      Rich.
+    gold > 10
+      Comfortable.
+    gold > 50
+      Well off.
+
 /*
 <test>
 - request: hover
@@ -58,5 +66,19 @@ beat Start
   at: "|- true"
   contains:
     - "Always applies"
+- request: hover
+  at: "gold |> 100"
+  contains:
+    - "Plays rather than `gold > 10`, `gold > 50` when both apply"
+- request: hover
+  at: "gold |> 10"
+  occurrence: 2
+  contains:
+    - "Left out when `gold > 100`, `gold > 50` applies too"
+- request: hover
+  at: "gold |> 50"
+  contains:
+    - "Plays rather than `gold > 10` when both apply"
+    - "Left out when `gold > 100` applies too"
 </test>
 */

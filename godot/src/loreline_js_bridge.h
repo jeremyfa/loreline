@@ -309,6 +309,7 @@ static const char LORELINE_JS_BRIDGE[] = R"LORELINE_BRIDGE(
                     playOptions = {};
                     if (parsed.strictAccess) playOptions.strictAccess = true;
                     if (parsed.prepareCaches) playOptions.prepareCaches = true;
+                    if (parsed.dynamicFields) playOptions.dynamicFields = true;
                     if (parsed.translationsId) {
                         playOptions.translations = _getObj(parsed.translationsId);
                     }
@@ -411,6 +412,7 @@ static const char LORELINE_JS_BRIDGE[] = R"LORELINE_BRIDGE(
                     resumeOptions = {};
                     if (parsed.strictAccess) resumeOptions.strictAccess = true;
                     if (parsed.prepareCaches) resumeOptions.prepareCaches = true;
+                    if (parsed.dynamicFields) resumeOptions.dynamicFields = true;
                     if (parsed.translationsId) {
                         resumeOptions.translations = _getObj(parsed.translationsId);
                     }

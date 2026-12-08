@@ -1,0 +1,137 @@
+// A custom strategy sees which rules are outranked by a stricter threshold
+// (`outranked`), so it can play like the default strategy, or let a less
+// precise rule through from time to time. `first` and `pick` ignore it.
+
+state
+  gold: 200
+  info: ""
+  turn: 0
+
+// Writes down which rules are eligible and outranked, then plays the last eligible one
+function describe(rules)
+  var parts = []
+  var last = -1
+  for (rule in rules)
+    parts.add("${rule.index}:${rule.eligible}:${rule.outranked}")
+    if rule.eligible
+      last = rule.index
+  info = parts.join(" ")
+  return last
+
+// The default strategy, written by hand
+function precise(rules)
+  var best = -1
+  for (rule in rules)
+    if rule.eligible and !rule.outranked
+      if best == -1 or rule.criteria > rules[best].criteria or (rule.criteria == rules[best].criteria and rule.lastPlayed < rules[best].lastPlayed)
+        best = rule.index
+  return best
+
+// The most precise rule, and an outranked one every third time
+function mostly_precise(rules)
+  turn += 1
+  var best = -1
+  var other = -1
+  for (rule in rules)
+    if rule.eligible
+      if rule.outranked
+        other = rule.index
+      else if best == -1 or rule.criteria > rules[best].criteria
+        best = rule.index
+  if other != -1 and turn % 3 == 0
+    return other
+  return best
+
+beat Start
+  Probe()
+  Info $info.
+
+  gold = 50
+  Probe()
+  Info $info.
+
+  gold = 5
+  Probe()
+  Info $info.
+
+  gold = 200
+  Precise()
+  Precise()
+  gold = 50
+  Precise()
+  gold = 200
+  Sometimes()
+  Sometimes()
+  Sometimes()
+  Sometimes()
+  Order()
+  Order()
+
+beat Probe
+  when describe
+    gold > 100
+      Rich.
+    gold > 10
+      Comfortable.
+    gold > 50
+      Well off.
+    true
+      Broke.
+
+beat Precise
+  when precise
+    gold > 10
+      Comfortable.
+    gold > 100
+      Rich.
+    true
+      Broke.
+
+beat Sometimes
+  when mostly_precise
+    gold > 100
+      Rich.
+    gold > 10
+      Comfortable.
+
+beat Order
+  when first
+    gold > 10
+      Comfortable first.
+    gold > 100
+      Rich first.
+
+/*
+<test>
+- expected: |
+    ~ Broke.
+
+    ~ Info 0:true:false 1:true:true 2:true:true 3:true:false.
+
+    ~ Broke.
+
+    ~ Info 0:false:false 1:true:false 2:false:false 3:true:false.
+
+    ~ Broke.
+
+    ~ Info 0:false:false 1:false:false 2:false:false 3:true:false.
+
+    ~ Rich.
+
+    ~ Rich.
+
+    ~ Comfortable.
+
+    ~ Rich.
+
+    ~ Rich.
+
+    ~ Comfortable.
+
+    ~ Rich.
+
+    ~ Comfortable first.
+
+    ~ Comfortable first.
+</test>
+*/

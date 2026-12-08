@@ -15,21 +15,29 @@ import loreline.test.SpawnTests.FlowHost;
 using StringTools;
 
 /**
- * Fields object of a beat state that claims to hold the fact `concept`, as a host
- * could with its own fields: the interpreter has to ask it, and cannot assume
- * from the script which names a scope holds.
+ * Fields object of a beat state that claims to hold a name the script doesn't
+ * declare there, as a host can with its own fields. The interpreter only asks
+ * it for such a name with the `dynamicFields` option: otherwise it tells from
+ * the script which names a scope holds.
  */
 @:keep
 class ShadowFields implements Fields {
 
     final values:haxe.ds.StringMap<Any> = new haxe.ds.StringMap();
 
-    public function new() {}
+    final name:String;
+
+    final value:Any;
+
+    public function new(name:String, value:Any) {
+        this.name = name;
+        this.value = value;
+    }
 
     public function lorelineCreate(interpreter:Interpreter):Void {}
 
     public function lorelineGet(interpreter:Interpreter, key:String):Any {
-        return key == 'concept' ? 'shout' : values.get(key);
+        return key == name ? value : values.get(key);
     }
 
     public function lorelineSet(interpreter:Interpreter, key:String, value:Any):Void {
@@ -41,11 +49,11 @@ class ShadowFields implements Fields {
     }
 
     public function lorelineExists(interpreter:Interpreter, key:String):Bool {
-        return key == 'concept' || values.exists(key);
+        return key == name || values.exists(key);
     }
 
     public function lorelineFields(interpreter:Interpreter):Array<String> {
-        return ['concept'].concat([for (key in values.keys()) key]);
+        return [name].concat([for (key in values.keys()) key]);
     }
 
 }
@@ -134,12 +142,15 @@ class WhenSyntaxTests {
             {name: 'an unknown strategy is an error', fn: () -> testUnknownStrategy()},
             {name: 'the history is shared with child interpreters', fn: () -> testSharedHistory()},
             {name: 'a host function can be a strategy', fn: () -> testHostStrategy()},
-            {name: 'a strategy must return -1 or an eligible index', fn: () -> testStrategyErrors()},
+            {name: 'a strategy must return -1 or the index of a rule', fn: () -> testStrategyErrors()},
             {name: 'editor warnings', fn: () -> testWarnings()},
+            {name: 'rules outranked by stricter thresholds', fn: () -> testOutrankers()},
             {name: 'a child interpreter resolves names from its own stack', fn: () -> testChildLocalScope()},
             {name: 'an undefined name in the winning rules is an error in strict mode', fn: () -> testStrictUndefined()},
             {name: 'a fact set by the host between two picks is read by the next one', fn: () -> testHostSetsFact()},
-            {name: 'host fields of a local state can shadow a fact', fn: () -> testCustomFieldsShadow()},
+            {name: 'with dynamicFields, host fields of a local state can shadow a fact', fn: () -> testDynamicFieldsShadow()},
+            {name: 'without dynamicFields, the script tells where a name lives', fn: () -> testDeclaredFieldsOnly()},
+            {name: 'thresholds of different blocks with and without dynamicFields', fn: () -> testDynamicFieldsThresholds()},
             {name: 'names only the root state can hold', fn: () -> testRootOnlyNames()}
         ];
 
@@ -438,38 +449,18 @@ class WhenSyntaxTests {
     }
 
     /**
-     * With `customCreateFields`, the fields of a beat state come from the host
-     * (asked with the beat as node), and may hold names the script never declared
-     * there: here the fields of `Local` claim the fact `concept`. The block inserted by that beat reads the fact from those fields, the
-     * one inserted by a plain beat reads the root fact.
+     * Plays `Plain`, `Local` then `Plain` again, the fields of the state of
+     * `Local` coming from the host and claiming a name the script only
+     * declares in the root state.
      */
-    static function testCustomFieldsShadow():Void {
-        final script = parse([
-            'state',
-            '  concept: "greet"',
-            '',
-            'beat Plain',
-            '  when',
-            '    + Lines',
-            '',
-            'beat Local',
-            '  state',
-            '    other: 1',
-            '  when',
-            '    + Lines',
-            '',
-            'beat Lines',
-            '  when',
-            '    concept is "greet"',
-            '      Greeting.',
-            '    concept is "shout"',
-            '      Shout.'
-        ].join('\n'));
+    static function playWithShadowFields(lines:Array<String>, name:String, value:Any, dynamicFields:Bool):String {
+        final script = parse(lines.join('\n'));
         final options:InterpreterOptions = {
             customCreateFields: (interpreter:Interpreter, type:String, node:Node) -> {
                 final beat:NBeatDecl = (node != null && node is NBeatDecl) ? cast node : null;
-                return beat != null && beat.name == 'Local' ? new ShadowFields() : null;
-            }
+                return beat != null && beat.name == 'Local' ? new ShadowFields(name, value) : null;
+            },
+            dynamicFields: dynamicFields
         };
         final seen = [];
         final interp = Loreline.play(script, (interp, character, text, tags, advance) -> {
@@ -478,7 +469,86 @@ class WhenSyntaxTests {
         }, (interp, options, select) -> {}, interp -> {}, 'Plain', options);
         interp.start('Local');
         interp.start('Plain');
-        expectEqual('Greeting.,Shout.,Greeting.', seen.join(','), 'picks');
+        return seen.join(',');
+    }
+
+    static final SHADOW_FACT:Array<String> = [
+        'state',
+        '  concept: "greet"',
+        '',
+        'beat Plain',
+        '  when',
+        '    + Lines',
+        '',
+        'beat Local',
+        '  state',
+        '    other: 1',
+        '  when',
+        '    + Lines',
+        '',
+        'beat Lines',
+        '  when',
+        '    concept is "greet"',
+        '      Greeting.',
+        '    concept is "shout"',
+        '      Shout.'
+    ];
+
+    /**
+     * With the `dynamicFields` option, the fields of a scope may hold names the
+     * script never declared there: here the fields of `Local`, which come from
+     * the host, claim the fact `concept`. The block inserted by that beat reads
+     * the fact from those fields, the one inserted by a plain beat reads the
+     * root fact.
+     */
+    static function testDynamicFieldsShadow():Void {
+        expectEqual('Greeting.,Shout.,Greeting.', playWithShadowFields(SHADOW_FACT, 'concept', 'shout', true), 'picks');
+    }
+
+    /**
+     * Without the option, the script alone tells where a name lives, whatever
+     * the host provides the fields with: `concept` is only declared in the root
+     * state, so it is read there, and the fields of `Local` are not asked.
+     */
+    static function testDeclaredFieldsOnly():Void {
+        expectEqual('Greeting.,Greeting.,Greeting.', playWithShadowFields(SHADOW_FACT, 'concept', 'shout', false), 'picks');
+    }
+
+    static final SHADOW_THRESHOLD:Array<String> = [
+        'state',
+        '  gold: 200',
+        '',
+        'beat Plain',
+        '  when',
+        '    + Rich',
+        '    gold > 10',
+        '      Fine.',
+        '',
+        'beat Local',
+        '  state',
+        '    other: 1',
+        '  when',
+        '    + Rich',
+        '    gold > 10',
+        '      Fine.',
+        '',
+        'beat Rich',
+        '  when',
+        '    gold > 100',
+        '      Rich.'
+    ];
+
+    /**
+     * Thresholds of different blocks with the `dynamicFields` option: every
+     * name is looked up in the scopes of each rule. In `Plain` both rules read
+     * the root `gold`, so the strictest one plays. The fields of `Local` claim
+     * a `gold` of their own, worth 500 and read by both rules too, as the
+     * inserted beat sees the scopes of the beat that inserts it: the strictest
+     * one plays again.
+     */
+    static function testDynamicFieldsThresholds():Void {
+        expectEqual('Rich.,Rich.,Rich.', playWithShadowFields(SHADOW_THRESHOLD, 'gold', 500, true), 'picks with the option');
+        expectEqual('Rich.,Rich.,Rich.', playWithShadowFields(SHADOW_THRESHOLD, 'gold', 500, false), 'picks without the option');
     }
 
     /**
@@ -574,7 +644,6 @@ class WhenSyntaxTests {
         final errors:Array<String> = [];
         for (item in [
             {result: (5:Any), what: 'out of range'},
-            {result: (1:Any), what: 'not eligible'},
             {result: ('zero':Any), what: 'not a number'},
             {result: (0.5:Any), what: 'not an integer'}
         ]) {
@@ -586,9 +655,112 @@ class WhenSyntaxTests {
         }
         final none = playWithChooser(records -> -1);
         if (none.join(',') != 'End.') errors.push('-1 should play nothing, got ' + none);
+        // The strategy has the last word: a rule that is not eligible is played
+        final forced = playWithChooser(records -> 1);
+        if (forced.join(',') != 'One.,End.') errors.push('a rule that is not eligible should play, got ' + forced);
         if (errors.length > 0) throw errors.join('\n');
     }
 
+
+    /**
+     * What Lens.whenOutrankers finds in a when block: each case lists, for every
+     * rule in order, the indices of the rules that outrank it.
+     */
+    static function testOutrankers():Void {
+        final cases:Array<{rules:Array<String>, expected:Array<Array<Int>>}> = [
+            // Lower bounds: the higher number is stricter
+            {rules: ['gold > 100', 'gold > 10', 'true'], expected: [[], [0], []]},
+            // In any order, and a chain of three
+            {rules: ['gold > 10', 'gold > 100', 'gold > 50'], expected: [[1, 2], [], [1]]},
+            // Upper bounds: the lower number is stricter
+            {rules: ['hp < 50', 'hp < 10', 'hp <= 90'], expected: [[1], [], [0, 1]]},
+            // The same number: excluding it is stricter
+            {rules: ['level >= 3', 'level > 3'], expected: [[1], []]},
+            {rules: ['level <= 3', 'level < 3'], expected: [[1], []]},
+            // The number first, and negative numbers
+            {rules: ['10 < gold', '100 <= gold', 'gold > 5'], expected: [[1], [], [0, 1]]},
+            {rules: ['heat > -5', 'heat > -20'], expected: [[], [0]]},
+            // Decimals
+            {rules: ['ratio > 0.5', 'ratio > 0.25'], expected: [[], [0]]},
+            // The same other clauses, in any order
+            {rules: ['ready and gold > 100', 'gold > 10 and ready'], expected: [[], [0]]},
+            // Nested ranges
+            {rules: ['gold > 20 and gold < 50', 'gold > 10 and gold < 100'], expected: [[], [0]]},
+            // Ranges that only overlap
+            {rules: ['gold > 20 and gold < 100', 'gold > 10 and gold < 50'], expected: [[], []]},
+            // One stricter on a value, the other on another value
+            {rules: ['gold > 50 and hp < 10', 'gold > 10 and hp < 5'], expected: [[], []]},
+            // The same comparison twice
+            {rules: ['gold > 10 and ready', 'ready and gold > 10'], expected: [[], []]},
+            // Opposite bounds, other values, other clauses
+            {rules: ['gold > 100', 'gold < 500'], expected: [[], []]},
+            {rules: ['gold > 100', 'hp > 10'], expected: [[], []]},
+            {rules: ['gold > 100 and ready', 'gold > 10 and not ready'], expected: [[], []]},
+            // Not as many criteria
+            {rules: ['gold > 100 and ready', 'gold > 10'], expected: [[], []]},
+            // `true` requires nothing
+            {rules: ['true and gold > 100', 'gold > 10'], expected: [[], [0]]},
+            // Not a number, or not a plain value
+            {rules: ['gold > limit', 'gold > 10'], expected: [[], []]},
+            {rules: ['gold + 1 > 100', 'gold + 1 > 10'], expected: [[], []]},
+            // Fields and array items are values
+            {rules: ['player.gold > 100', 'player.gold > 10'], expected: [[], [0]]},
+            {rules: ['stats[0] > 100', 'stats[0] > 10', 'stats[1] > 1'], expected: [[], [0], []]},
+            // In parentheses a comparison is a clause like any other
+            {rules: ['(gold > 100)', 'gold > 10'], expected: [[], []]},
+            // Two bounds of the same kind on a value: only the narrowest counts
+            {rules: ['gold > 10 and gold > 100', 'gold > 5 and gold > 50'], expected: [[], [0]]},
+            {rules: ['gold > 30 and gold < 40', 'gold > 20 and gold > 10'], expected: [[], [0]]},
+            {rules: ['gold > 10 and gold < 50', 'gold > 20 and gold > 5'], expected: [[], []]},
+            // An exact number is the narrowest of all
+            {rules: ['day == 7', 'day > 3', 'day < 10'], expected: [[], [0], [0]]},
+            {rules: ['day is 7', 'day >= 7'], expected: [[], [0]]},
+            {rules: ['7 == day', 'day > 3'], expected: [[], [0]]},
+            {rules: ['day == 7 and ready', 'ready and day > 3'], expected: [[], [0]]},
+            {rules: ['gold >= 10 and gold <= 10', 'gold > 5 and gold < 50'], expected: [[], [0]]},
+            // But only within what the other rule accepts
+            {rules: ['day == 7', 'day > 7'], expected: [[], []]},
+            {rules: ['day == 7', 'day < 7'], expected: [[], []]},
+            {rules: ['day == 7', 'day == 8'], expected: [[], []]},
+            {rules: ['day == 7', 'day == 7'], expected: [[], []]},
+            // Not as many criteria: the count settles it, not the numbers
+            {rules: ['day == 7', 'day > 3 and day < 10'], expected: [[], []]},
+            // An exact text has no order, and `!=` only leaves a number out
+            {rules: ['mood == "happy"', 'mood == "sad"'], expected: [[], []]},
+            {rules: ['day != 7', 'day > 10'], expected: [[], []]},
+            {rules: ['day > 10', 'day != 7'], expected: [[], []]},
+            // A condition that calls something stays out of it too
+            {rules: ['gold > 100 and declared(1)', 'gold > 10 and declared(1)'], expected: [[], []]},
+            // Rules played once compare like the others
+            {rules: ['- gold > 100', 'gold > 10'], expected: [[], [0]]}
+        ];
+        final errors:Array<String> = [];
+        for (item in cases) {
+            final lines = ['function declared(rules)', '', 'beat Start', '  when'];
+            for (rule in item.rules) {
+                lines.push('    ' + rule);
+                lines.push('      Text.');
+            }
+            final script = parse(lines.join('\n'));
+            final lens = new Lens(script);
+            final block = whenBlocks(script)[0];
+            final outrankers = lens.whenOutrankers(block);
+            final got = [for (i in 0...block.rules.length) outrankers != null && outrankers[i] != null ? outrankers[i] : []];
+            if (Std.string(got) != Std.string(item.expected)) {
+                errors.push(item.rules.join(' / ') + '\n  expected ' + item.expected + '\n  got ' + got);
+                continue;
+            }
+            // The same answer rule by rule
+            for (i in 0...block.rules.length) {
+                final rules = lens.whenRuleOutrankers(block.rules[i]);
+                final indices = rules != null ? [for (rule in rules) block.rules.indexOf(rule)] : [];
+                if (Std.string(indices) != Std.string(item.expected[i])) {
+                    errors.push(item.rules.join(' / ') + '\n  rule ' + i + ' expected ' + item.expected[i] + '\n  got ' + indices);
+                }
+            }
+        }
+        if (errors.length > 0) throw errors.join('\n');
+    }
 
     /**
      * What Lens.getWhenWarnings reports for a when block: each case lists the
@@ -611,12 +783,8 @@ class WhenSyntaxTests {
             {lines: ['  when', '    -gold > 0', '      Debt.', '    true', '      Fine.'], expected: ['!This `-` is read as a minus sign']},
             // With a space it is the mark of a rule played once
             {lines: ['  when', '    - gold > 0', '      Once.', '    true', '      Fine.'], expected: []},
-            // Thresholds with the default strategy
-            {lines: ['  when', '    gold > 100', '      Rich.', '    gold > 10', '      Fine.', '    true', '      Broke.'], expected: ['!With the default strategy, rules that compare `gold`']},
-            // With first, thresholds are fine
-            {lines: ['  when first', '    gold > 100', '      Rich.', '    gold > 10', '      Fine.', '    true', '      Broke.'], expected: []},
-            // Different numbers of criteria don't tie
-            {lines: ['  when', '    gold > 100 and ready', '      Rich.', '    gold > 10', '      Fine.', '    true', '      Broke.'], expected: []}
+            // Thresholds are nothing to warn about: the strictest one that applies plays
+            {lines: ['  when', '    gold > 100', '      Rich.', '    gold > 10', '      Fine.', '    true', '      Broke.'], expected: []}
         ];
         final errors:Array<String> = [];
         for (item in cases) {

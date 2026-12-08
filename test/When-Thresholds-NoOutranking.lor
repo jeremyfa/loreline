@@ -1,0 +1,179 @@
+// Rules that look like thresholds but don't outrank each other: they keep
+// taking turns, the least recently played first, then the written order.
+
+state
+  gold: 200
+  hp: 3
+  silver: 50
+  limit: 100
+  ready: true
+  angry: true
+  happy: true
+
+beat Start
+  Opposite()
+  Opposite()
+  Opposite()
+  Opposite done.
+
+  Values()
+  Values()
+  Values()
+  Values done.
+
+  Clauses()
+  Clauses()
+  Clauses()
+  Clauses done.
+
+  Crossed()
+  Crossed()
+  Crossed()
+  Crossed done.
+
+  Variable()
+  Variable()
+  Variable()
+  Variable done.
+
+  Same()
+  Same()
+  Same()
+  Same done.
+
+  Parens()
+  Parens()
+  Parens()
+  Parens done.
+
+  // More criteria still win before anything else
+  Criteria()
+  Criteria()
+
+// Opposite bounds
+beat Opposite
+  when
+    gold > 100
+      Above 100.
+    gold < 500
+      Below 500.
+
+// Different values
+beat Values
+  when
+    gold > 100
+      Gold.
+    silver > 10
+      Silver.
+
+// Other criteria that differ
+beat Clauses
+  when
+    gold > 100 and angry
+      Rich and angry.
+    gold > 10 and happy
+      Fine and happy.
+
+// One is stricter on a value, the other on another value
+beat Crossed
+  when
+    gold > 50 and hp < 10
+      More gold.
+    gold > 10 and hp < 5
+      Less health.
+
+// Not a number
+beat Variable
+  when
+    gold > limit
+      Above the limit.
+    gold > 10
+      Above 10.
+
+// The same comparison twice
+beat Same
+  when
+    gold > 10 and ready
+      One.
+    ready and gold > 10
+      Two.
+
+// In parentheses a comparison is a criterion like any other
+beat Parens
+  when
+    (gold > 100)
+      Grouped.
+    gold > 10
+      Plain.
+
+beat Criteria
+  when
+    gold > 10
+      Fine.
+    gold > 100 and ready
+      Rich and ready.
+
+/*
+<test>
+- expected: |
+    ~ Above 100.
+
+    ~ Below 500.
+
+    ~ Above 100.
+
+    ~ Opposite done.
+
+    ~ Gold.
+
+    ~ Silver.
+
+    ~ Gold.
+
+    ~ Values done.
+
+    ~ Rich and angry.
+
+    ~ Fine and happy.
+
+    ~ Rich and angry.
+
+    ~ Clauses done.
+
+    ~ More gold.
+
+    ~ Less health.
+
+    ~ More gold.
+
+    ~ Crossed done.
+
+    ~ Above the limit.
+
+    ~ Above 10.
+
+    ~ Above the limit.
+
+    ~ Variable done.
+
+    ~ One.
+
+    ~ Two.
+
+    ~ One.
+
+    ~ Same done.
+
+    ~ Grouped.
+
+    ~ Plain.
+
+    ~ Grouped.
+
+    ~ Parens done.
+
+    ~ Rich and ready.
+
+    ~ Rich and ready.
+</test>
+*/

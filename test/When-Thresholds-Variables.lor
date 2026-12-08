@@ -1,0 +1,206 @@
+// Rules of different blocks only outrank each other when they compare the same
+// variable. A state declared by an inserted beat hides the fact of the same
+// name: its rules then compare another variable, and take turns with the
+// others. The same goes for every name of the condition, like the index in
+// `shelves[slot].stock`.
+
+state
+  gold: 200
+  slot: 1
+  happy: true
+  shelves: [{ stock: 5 }, { stock: 200 }]
+  player:
+    gold: 200
+
+beat Start
+  // A temporary state of the inserted beat: another variable
+  Masked()
+  Masked()
+  Masked()
+  Masked done.
+
+  // A persistent state of the inserted beat: another variable too
+  Stored()
+  Stored()
+  Stored()
+  Stored done.
+
+  // Two inserted beats, each with its own state
+  Apart()
+  Apart()
+  Apart()
+  Apart done.
+
+  // A field of an object: the same variable in both beats
+  Fields()
+  Fields()
+  Fields done.
+
+  // An item of an array found through another fact
+  Shelves()
+  Shelves()
+  slot = 0
+  Shelves()
+  Shelves done.
+
+  // The index is hidden in one of the beats: not the same item for sure
+  slot = 1
+  Slots()
+  Slots()
+  Slots()
+  Slots done.
+
+  // A name hidden in a clause that is not a threshold
+  Moods()
+  Moods()
+  Moods()
+
+beat Masked
+  when
+    + Hidden
+    gold > 10
+      Fine here.
+
+beat Stored
+  when
+    + Kept
+    gold > 10
+      Fine there.
+
+beat Apart
+  when
+    + Hidden
+    + Poor
+
+beat Fields
+  when
+    + PlayerFine
+    + PlayerRich
+
+beat Shelves
+  when
+    + ShelfFine
+    + ShelfFull
+
+beat Slots
+  when
+    + ShelfFull
+    + OtherShelf
+
+beat Moods
+  when
+    + Cheerful
+    gold > 10 and happy
+      Happy and fine.
+
+beat Hidden
+  new state
+    gold: 500
+  when
+    gold > 100
+      Hidden rich.
+
+beat Kept
+  state
+    gold: 500
+  when
+    gold > 100
+      Kept rich.
+
+beat Poor
+  new state
+    gold: 50
+  when
+    gold > 10
+      Poor but fine.
+
+beat PlayerFine
+  when
+    player.gold > 10
+      Player fine.
+
+beat PlayerRich
+  when
+    player.gold > 100
+      Player rich.
+
+beat ShelfFine
+  when
+    shelves[slot].stock > 1
+      Shelf fine.
+
+beat ShelfFull
+  when
+    shelves[slot].stock > 100
+      Shelf full.
+
+beat OtherShelf
+  new state
+    slot: 1
+  when
+    shelves[slot].stock > 1
+      Other shelf fine.
+
+beat Cheerful
+  new state
+    happy: true
+  when
+    happy and gold > 100
+      Happy and rich.
+
+/*
+<test>
+- expected: |
+    ~ Hidden rich.
+
+    ~ Fine here.
+
+    ~ Hidden rich.
+
+    ~ Masked done.
+
+    ~ Kept rich.
+
+    ~ Fine there.
+
+    ~ Kept rich.
+
+    ~ Stored done.
+
+    ~ Poor but fine.
+
+    ~ Hidden rich.
+
+    ~ Poor but fine.
+
+    ~ Apart done.
+
+    ~ Player rich.
+
+    ~ Player rich.
+
+    ~ Fields done.
+
+    ~ Shelf full.
+
+    ~ Shelf full.
+
+    ~ Shelf fine.
+
+    ~ Shelves done.
+
+    ~ Other shelf fine.
+
+    ~ Shelf full.
+
+    ~ Other shelf fine.
+
+    ~ Slots done.
+
+    ~ Happy and rich.
+
+    ~ Happy and fine.
+
+    ~ Happy and rich.
+</test>
+*/

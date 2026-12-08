@@ -73,10 +73,12 @@ public class Interpreter {
 
         boolean strictAccess = options != null && options.strictAccess;
         boolean prepareCaches = options != null && options.prepareCaches;
+        boolean dynamicFields = options != null && options.dynamicFields;
 
         loreline.runtime.InterpreterOptions runtimeOptions =
             new loreline.runtime.InterpreterOptions(
                 createFieldsBridge,   // customCreateFields
+                dynamicFields,        // dynamicFields
                 functionsMap,         // functions
                 prepareCaches,        // prepareCaches
                 strictAccess,         // strictAccess
@@ -121,6 +123,7 @@ public class Interpreter {
         loreline.runtime.InterpreterOptions runtimeOptions =
             new loreline.runtime.InterpreterOptions(
                 createFieldsBridge,
+                false,
                 functionsMap,
                 false,
                 options != null && options.strictAccess,

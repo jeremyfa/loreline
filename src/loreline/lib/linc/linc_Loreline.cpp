@@ -529,13 +529,14 @@ private:
 struct Loreline_InterpreterOptions {
     bool strictAccess;
     bool prepareCaches;
+    bool dynamicFields;
     hx::Object* translationsObj; /* GC-rooted Haxe StringMap, or nullptr */
 
     typedef Loreline_FunctionEntry FunctionEntry;
     std::vector<FunctionEntry> functions;
 
     Loreline_InterpreterOptions()
-        : strictAccess(false), prepareCaches(false), translationsObj(nullptr) {}
+        : strictAccess(false), prepareCaches(false), dynamicFields(false), translationsObj(nullptr) {}
 
     void setTranslations(hx::Object* t) {
         if (translationsObj) hx::GCRemoveRoot(&translationsObj);
@@ -1849,7 +1850,8 @@ static LORELINE_NOINLINE void Loreline_play_hx(
             null(), /* customCreateFields, not exposed through C API */
             hxTranslations,
             null(), /* stringLiteralProcessors, not exposed */
-            opts->prepareCaches
+            opts->prepareCaches,
+            opts->dynamicFields
         );
     }
 
@@ -1941,7 +1943,8 @@ static LORELINE_NOINLINE void Loreline_resume_hx(
             null(),
             hxTranslations,
             null(),
-            opts->prepareCaches
+            opts->prepareCaches,
+            opts->dynamicFields
         );
     }
 
@@ -2116,7 +2119,7 @@ static LORELINE_NOINLINE void Loreline_spawn_hx(
         ::Dynamic hxOptions = null();
         if (!hx::IsNull(hxFunctions)) {
             hxOptions = ::loreline::InterpreterOptions_obj::__new(
-                hxFunctions, false, null(), null(), null(), false);
+                hxFunctions, false, null(), null(), null(), false, false);
         }
 
         ::String hxKey = linc_toHxString(key);
@@ -2607,6 +2610,12 @@ LORELINE_PUBLIC void Loreline_optionsSetPrepareCaches(
     Loreline_InterpreterOptions* options, bool prepare
 ) {
     if (options) options->prepareCaches = prepare;
+}
+
+LORELINE_PUBLIC void Loreline_optionsSetDynamicFields(
+    Loreline_InterpreterOptions* options, bool dynamic
+) {
+    if (options) options->dynamicFields = dynamic;
 }
 
 LORELINE_PUBLIC void Loreline_optionsSetTranslations(

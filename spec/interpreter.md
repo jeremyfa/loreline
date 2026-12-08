@@ -745,17 +745,110 @@ Strategies:
 
 | Strategy | Choice |
 |----------|--------|
-| (none)   | Most criteria, then the rule played least recently (never played first), then written order (`mostSalientCandidate`) |
+| (none)   | Most criteria, without the rules outranked by a narrower threshold (see below), then the rule played least recently (never played first), then written order (`mostSalientCandidate`) |
 | `first`  | The first eligible rule in order |
 | `pick`   | A random eligible rule, with the shared random generator |
 | a name   | A lorscript or host function (`customStrategyCandidate`) |
 
 A custom strategy receives one record per collected rule, in order, eligible or
-not: `index`, `eligible`, `criteria`, `played`, `lastPlayed` (-1 if never) and
-`ephemeral`. It returns the index of an eligible rule, or -1 to play nothing.
+not: `index`, `eligible`, `criteria`, `played`, `lastPlayed` (-1 if never),
+`ephemeral` and `outranked` (see Thresholds). It returns the index of a rule, or -1 to play nothing.
+The strategy has the last word: the returned rule is played even when it is
+not eligible (condition false, or a rule played once that was already played).
 Anything else is a `RuntimeError`. It is called even when no rule is eligible.
 The interpreter keeps the history: the function only chooses. An unknown name
 is a `RuntimeError` when the block selects a rule, after the collection.
+
+### Thresholds
+
+With the default strategy, `gold > 100` and `gold > 10` both have one criterion,
+so they would take turns when both are true. To play the narrowest one instead,
+a rule can outrank another rule (`Lens.whenOutrankers`, `Lens.whenRuleShape`).
+
+A threshold is a top-level clause that compares a value with a number literal
+using `>`, `>=`, `<`, `<=`, `==` or `is`: `gold > 10`, `3 <= level`,
+`heat < -5`, `day == 7`. The value is a name, a field or an array item, on
+either side of the operator, and the clause is not in parentheses. `!=` is not
+a threshold: it leaves a number out instead of telling how far a value goes.
+
+The thresholds of a rule on a value tell which numbers the rule accepts for
+it, as an interval (`WhenThreshold`). Several thresholds on the same value
+narrow it down:
+
+| Condition | Interval |
+|-----------|----------|
+| `gold > 10` | Above 10, 10 left out |
+| `gold >= 10` | From 10 |
+| `gold < 50` | Below 50, 50 left out |
+| `gold > 10 and gold < 50` | Between 10 and 50, both left out |
+| `gold > 10 and gold > 100` | Above 100 |
+| `day == 7` | 7 only |
+
+An interval lies within another one when every number it accepts is accepted
+by the other one too. Intervals that only overlap, like 20 to 100 and 10 to 50,
+don't lie within each other.
+
+Rule A outranks rule B when:
+
+1. they have as many criteria;
+2. their clauses that are not thresholds are the same as written, in any order
+   (`true` is ignored);
+3. their thresholds are on the same values;
+4. each interval of A lies within the one of B, and one at least is narrower;
+5. both conditions are pure.
+
+The criteria count comes first. `day == 7` is narrower than
+`day > 3 and day < 10`, but it has one criterion against two, so the range
+plays. For the same reason `gold > 10 and gold <= 200` plays rather than
+`gold > 100` when both are true: no interval lies within the other one, and
+the range has more criteria.
+
+Rules never outrank each other in a circle, so among eligible rules with as
+many criteria, one at least is not outranked.
+
+At selection, a candidate is outranked (`isOutranked`) when it is eligible and
+a rule that outranks it is eligible too. `mostSalientCandidate` leaves outranked
+candidates out, then settles ties as usual. A rule played once that is consumed
+is not eligible, so it no longer outranks anything. `first` and `pick` ignore
+all of this, and a custom strategy receives it as `outranked` on each record.
+
+Between two candidates with the same `insertion`, that is two rules of the same
+block collected together, the five points above are enough, and they only
+depend on how the rules are written: `Lens.whenOutrankers` computes them once
+per block.
+
+Candidates brought together by insertions come from different blocks, and the
+same name may be another variable there: a state declared by an inserted beat
+hides a fact of the same name. Such candidates outrank each other on one more
+condition (`sameVariables`): every name read by the conditions is the same
+variable for both. Each name is looked up in the scopes its rule was collected
+in (`insertion.stack`, or the current stack for a rule of the block itself),
+the way `resolveAccess` walks them, and must be found in the same place: the
+temporary state of the same scope, the state of the same node, or no scope at
+all. This covers every name of the condition, not only the compared value:
+in `shelves[slot].stock > 10`, both `shelves` and `slot`. Names no scope can
+hold (`Lens.isRootOnlyName`) need no lookup, which is the common case. With
+the `dynamicFields` option, a scope may hold names the script doesn't declare
+for it, so every name of the condition is looked up.
+
+Only where a name lives is compared, not its value. If an inserted beat changes
+a value before its `when` block, rules collected before and after were not
+evaluated with the same value: they still outrank each other, as they are all
+eligible.
+
+| Rules | `gold` | Plays |
+|-------|--------|-------|
+| `gold > 100` / `gold > 10` | 200 | The first one, every time |
+| `gold > 100` / `gold > 10` | 50 | The second one |
+| `gold > 20 and gold < 50` / `gold > 10 and gold < 100` | 30 | The first one, every time |
+| `gold > 100` / `gold < 500` | 200 | Each in turn (the intervals overlap) |
+| `gold > 20 and gold < 100` / `gold > 10 and gold < 50` | 30 | Each in turn (the intervals overlap) |
+| `gold == 200` / `gold > 100` | 200 | The first one, every time |
+| `gold != 7` / `gold > 100` | 200 | Each in turn (`!=` is not a threshold) |
+| `gold > 100 and angry` / `gold > 10 and happy` | 200 | Each in turn when both are true (other clauses differ) |
+| `gold > 100 and ready` / `gold > 10` | 200 | The first one (more criteria) |
+| `gold > 100` in a block / `gold > 10` brought by `+ Other` | 200 | The first one, every time |
+| `gold > 100` in a block / `gold > 10` brought by `+ Other`, which declares its own `gold` | 200 | Each in turn when both are true (two variables) |
 
 ### History
 

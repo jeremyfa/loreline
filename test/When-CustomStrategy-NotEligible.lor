@@ -1,0 +1,85 @@
+// A custom strategy has the last word: it may return a rule that is not
+// eligible, either because its condition is false or because it is a rule
+// played once that was already played. The history still counts each play.
+
+state
+  ready: false
+  info: ""
+
+// Always plays the first rule, eligible or not
+function always_first(rules)
+  var parts = []
+  for (rule in rules)
+    parts.add("${rule.index}:${rule.eligible}:${rule.played}")
+  info = parts.join(" ")
+  return 0
+
+beat Start
+  Closed()
+  Info $info.
+  Closed()
+  Info $info.
+
+  Once()
+  Info $info.
+  Once()
+  Info $info.
+  Once()
+  Info $info.
+
+  Inserted()
+  Info $info.
+
+beat Closed
+  when always_first
+    ready
+      Condition false, played anyway.
+    true
+      Fallback.
+
+beat Once
+  when always_first
+    - true
+      Played once, and again.
+    true
+      Fallback.
+
+beat Inserted
+  when always_first
+    + Lines
+    true
+      Fallback.
+
+beat Lines
+  when
+    ready
+      Inserted, condition false, played anyway.
+
+/*
+<test>
+- expected: |
+    ~ Condition false, played anyway.
+
+    ~ Info 0:false:0 1:true:0.
+
+    ~ Condition false, played anyway.
+
+    ~ Info 0:false:1 1:true:0.
+
+    ~ Played once, and again.
+
+    ~ Info 0:true:0 1:true:0.
+
+    ~ Played once, and again.
+
+    ~ Info 0:false:1 1:true:0.
+
+    ~ Played once, and again.
+
+    ~ Info 0:false:2 1:true:0.
+
+    ~ Inserted, condition false, played anyway.
+
+    ~ Info 0:false:0 1:true:0.
+</test>
+*/

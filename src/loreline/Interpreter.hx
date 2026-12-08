@@ -721,6 +721,23 @@ typedef InterpreterOptions = {
     #if loreline_typedef_options @:optional #end
     public var prepareCaches:Bool #if !loreline_typedef_options = false #end;
 
+    /**
+     * Tells whether the objects that hold fields may hold names the script
+     * doesn't declare for them, like a state of a beat that answers for a
+     * name declared in the root state only. Set it to true when the host
+     * provides such objects, whatever the way (`customCreateFields`, a value
+     * set from the host...).
+     *
+     * When false (the default), the script alone tells where a name can live,
+     * and the interpreter takes shortcuts from it to run faster: a name no
+     * scope declares is read in the root state directly, and the rules of a
+     * when block that cannot apply are skipped without being evaluated. When
+     * true, every scope is asked for every name, which is slower on large
+     * when blocks and gives the same result otherwise.
+     */
+    #if loreline_typedef_options @:optional #end
+    public var dynamicFields:Bool #if !loreline_typedef_options = false #end;
+
 }
 
 /**
@@ -817,6 +834,12 @@ class InterpreterContext {
      * Tells whether access is strict or not.
      */
     final strictAccess:Bool;
+
+    /**
+     * Whether fields objects may hold names the script doesn't declare for
+     * them, see InterpreterOptions.dynamicFields.
+     */
+    final dynamicFields:Bool;
 
     /**
      * The custom instantiator of fields objects given in the root interpreter options.
@@ -939,6 +962,7 @@ class InterpreterContext {
         this.script = script;
         this.lens = new Lens(script);
         this.strictAccess = options?.strictAccess ?? false;
+        this.dynamicFields = options?.dynamicFields ?? false;
         this.translations = options?.translations;
         this.hostFunctions = options?.functions;
         this.customCreateFields = options?.customCreateFields;
@@ -1099,6 +1123,14 @@ class InterpreterContext {
      */
     var strictAccess(get,never):Bool;
     inline function get_strictAccess():Bool return context.strictAccess;
+
+    /**
+     * Whether fields objects may hold names the script doesn't declare for
+     * them, see InterpreterOptions.dynamicFields. Shared by every interpreter
+     * of a context, like the caches that depend on it.
+     */
+    var dynamicFields(get,never):Bool;
+    inline function get_dynamicFields():Bool return context.dynamicFields;
 
     /**
      * Current scope associated with current execution state.
@@ -5175,7 +5207,7 @@ class InterpreterContext {
         final cached = context.whenBlocks.get(when.id);
         if (cached != null) return cached;
         final count = when.rules.length;
-        final indexable = customCreateFields == null && !context.userStringProcessors;
+        final indexable = !dynamicFields && !context.userStringProcessors;
         final info:WhenBlockInfo = {
             scores: [for (rule in when.rules) lens.whenRuleScore(rule)],
             clauses: [for (rule in when.rules) indexable ? knownFalseClausesOf(rule.insertion != null ? rule.insertionCondition : rule.condition) : null],
@@ -5203,7 +5235,7 @@ class InterpreterContext {
     function salientRunAt(when:NWhenStatement, info:WhenBlockInfo, index:Int):WhenSalientRun {
         final run = info.runs[index];
         if (run != null) return run;
-        final indexable = customCreateFields == null && !context.userStringProcessors;
+        final indexable = !dynamicFields && !context.userStringProcessors;
         final partial = salientRunFrom(when, info, index, indexable);
         info.runs[index] = partial;
         return partial;
@@ -5477,14 +5509,17 @@ class InterpreterContext {
     /**
      * The default strategy: the rule with the most criteria (see AstUtils.whenRuleScore),
      * then the one played least recently (never played first), then the first one
-     * in order.
+     * in order. A rule outranked by another eligible one is left out (see
+     * isOutranked): with thresholds, the strictest one that applies plays.
      */
     function mostSalientCandidate(candidates:Array<WhenCandidate>):Null<WhenCandidate> {
         var best:WhenCandidate = null;
         var bestScore = 0;
         var bestLastPlayed = 0;
+        var anyOutrankers = false;
         for (candidate in candidates) {
             if (!candidate.eligible) continue;
+            if (!anyOutrankers && lens.whenRuleShape(candidate.rule) != null) anyOutrankers = true;
             final score = lens.whenRuleScore(candidate.rule);
             final lastPlayed = getWhenRuleLastPlayed(candidate.rule);
             if (best == null || score > bestScore || (score == bestScore && lastPlayed < bestLastPlayed)) {
@@ -5493,7 +5528,108 @@ class InterpreterContext {
                 bestLastPlayed = lastPlayed;
             }
         }
+        // Most blocks have no thresholds. Otherwise the choice is made again
+        // among the rules with the most criteria that nothing outranks: there
+        // is always one, as a rule is only outranked by a rule with as many
+        // criteria, and rules never outrank each other in a circle.
+        if (best == null || !anyOutrankers) return best;
+        final topScore = bestScore;
+        best = null;
+        for (candidate in candidates) {
+            if (!candidate.eligible || lens.whenRuleScore(candidate.rule) != topScore) continue;
+            if (isOutranked(candidate, candidates)) continue;
+            final lastPlayed = getWhenRuleLastPlayed(candidate.rule);
+            if (best == null || lastPlayed < bestLastPlayed) {
+                best = candidate;
+                bestLastPlayed = lastPlayed;
+            }
+        }
         return best;
+    }
+
+    /**
+     * Whether an eligible rule is outranked: another eligible rule requires
+     * the same things with stricter thresholds (see Lens.whenOutrankers).
+     * `gold > 10` is outranked by `gold > 100` when both are true.
+     *
+     * Between rules of the same block, collected together, this only depends
+     * on how they are written. Between rules of different blocks, brought
+     * together by insertions, the same name may be another variable: a local
+     * state of an inserted beat hides a fact of the same name. Such rules only
+     * compare when every name they read is the same variable for both, where
+     * each rule was collected (see sameVariables).
+     */
+    function isOutranked(candidate:WhenCandidate, candidates:Array<WhenCandidate>):Bool {
+        if (!candidate.eligible) return false;
+        final shape = lens.whenRuleShape(candidate.rule);
+        if (shape == null) return false;
+        final outrankers = lens.whenRuleOutrankers(candidate.rule);
+        for (other in candidates) {
+            if (!other.eligible || other == candidate) continue;
+            if (other.insertion == candidate.insertion) {
+                // The same block
+                if (outrankers != null && outrankers.contains(other.rule)) return true;
+            }
+            else {
+                final otherShape = lens.whenRuleShape(other.rule);
+                if (otherShape != null && otherShape.key == shape.key && Lens.shapeOutranks(otherShape, shape) && sameVariables(dynamicFields ? shape.names : shape.scopedNames, candidate, other)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether names are the same variables for two rules collected by
+     * different blocks: each name is looked up in the scopes its rule was
+     * collected in, and must be found in the same place. `null` when the
+     * conditions only read names no scope can hold, which are then the same
+     * for every rule. With the `dynamicFields` option, the names are all the
+     * names of the conditions, as any scope may then hold any of them.
+     */
+    function sameVariables(names:Null<Array<String>>, a:WhenCandidate, b:WhenCandidate):Bool {
+        if (names == null) return true;
+        final scopesA = a.insertion != null ? a.insertion.stack : stack;
+        final scopesB = b.insertion != null ? b.insertion.stack : stack;
+        if (scopesA == null || scopesB == null) return false;
+        for (name in names) {
+            locateName(name, scopesA);
+            final scopeId = locatedScopeId;
+            final node = locatedNode;
+            locateName(name, scopesB);
+            if (scopeId != locatedScopeId || node != locatedNode) return false;
+        }
+        return true;
+    }
+
+    /** Where locateName found a name: the id of the scope whose temporary state holds it, or -1 */
+    var locatedScopeId:Int = -1;
+
+    /** Where locateName found a name: the node whose state holds it, or null */
+    var locatedNode:Null<AstNode> = null;
+
+    /**
+     * Finds which state holds a name for the given scopes, the way
+     * resolveAccess does: the temporary state of a scope (`locatedScopeId`),
+     * the state of a node (`locatedNode`), or neither when the name is not
+     * held by a scope, and then means the same thing everywhere.
+     */
+    function locateName(name:String, scopes:Array<RuntimeScope>):Void {
+        locatedScopeId = -1;
+        locatedNode = null;
+        walkResolutionScopes(scopes, scopes.length - 1, scope -> {
+            if (scope.state != null && Objects.fieldExists(this, scope.state.fields, name)) {
+                locatedScopeId = scope.id;
+                return true;
+            }
+            if (scope.node != null) {
+                final stateInNode = nodeStates.get(scope.node.id);
+                if (stateInNode != null && Objects.fieldExists(this, stateInNode.fields, name)) {
+                    locatedNode = scope.node;
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
     /**
@@ -5507,11 +5643,13 @@ class InterpreterContext {
      * once that was already played), `criteria` (how many criteria the rule
      * requires, see AstUtils.whenRuleScore), `played` (how many times it was
      * played), `lastPlayed` (the value of the play counter shared by all when
-     * blocks when it was last played, -1 if never) and `ephemeral` (a rule played
-     * once).
+     * blocks when it was last played, -1 if never), `ephemeral` (a rule played
+     * once) and `outranked` (another eligible rule requires the same things with
+     * stricter thresholds, see isOutranked: the default strategy leaves such a
+     * rule out).
      *
      * @return The rule to play, or null for none
-     * @throws RuntimeError If the function returns something else than -1 or the index of an eligible rule
+     * @throws RuntimeError If the function returns something else than -1 or the index of a rule
      */
     function customStrategyCandidate(when:NWhenStatement, candidates:Array<WhenCandidate>, strategy:Any):Null<WhenCandidate> {
         // Plain containers, not made by customCreateFields: they only live for this call
@@ -5525,6 +5663,7 @@ class InterpreterContext {
             Objects.setField(this, record, "played", getNodeStateInt(candidate.rule, "_played"));
             Objects.setField(this, record, "lastPlayed", getWhenRuleLastPlayed(candidate.rule));
             Objects.setField(this, record, "ephemeral", candidate.rule.once);
+            Objects.setField(this, record, "outranked", isOutranked(candidate, candidates));
             Arrays.arrayPush(records, record);
         }
 
@@ -5543,11 +5682,9 @@ class InterpreterContext {
         }
         if (index == -1) return null;
         if (index == null || index < 0 || index >= candidates.length) {
-            throw RuntimeError.of(I18n.text('Strategy {strategy} returned {value}, expected -1 or the index of an eligible rule', {strategy: when.strategy, value: valueToString(result)}), pos);
+            throw RuntimeError.of(I18n.text('Strategy {strategy} returned {value}, expected -1 or the index of a rule', {strategy: when.strategy, value: valueToString(result)}), pos);
         }
-        if (!candidates[index].eligible) {
-            throw RuntimeError.of(I18n.text('Strategy {strategy} returned {index}, which is not an eligible rule', {strategy: when.strategy, index: index}), pos);
-        }
+        // The strategy has the last word: it may return a rule that is not eligible
         return candidates[index];
     }
 
@@ -7245,11 +7382,11 @@ class InterpreterContext {
      */
     /**
      * Whether a name is a field of the root state that no scope of the stack can
-     * shadow (see Lens.isRootOnlyName). Never when the host creates the fields
-     * objects: those may answer for any name.
+     * shadow (see Lens.isRootOnlyName). Never with the `dynamicFields` option:
+     * the fields objects of the scopes may then answer for any name.
      */
     inline function isRootOnlyField(name:String):Bool {
-        return customCreateFields == null
+        return !dynamicFields
             && lens.isRootOnlyName(name)
             && Objects.fieldExists(this, topLevelState.fields, name);
     }

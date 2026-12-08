@@ -19,8 +19,15 @@ var strict_access: bool = false:
 var prepare_caches: bool = false:
 	set = set_prepare_caches, get = get_prepare_caches
 
+## If true, the objects that hold fields may hold names the script doesn't
+## declare for them. When false (the default), the script alone tells where
+## a name can live, and the interpreter takes shortcuts from it to run faster.
+var dynamic_fields: bool = false:
+	set = set_dynamic_fields, get = get_dynamic_fields
+
 var _strict_access: bool = false
 var _prepare_caches: bool = false
+var _dynamic_fields: bool = false
 var _functions: Dictionary = {}
 var _async_functions: Dictionary = {}
 var _translations: LorelineTranslations = null
@@ -40,6 +47,14 @@ func set_prepare_caches(prepare: bool) -> void:
 
 func get_prepare_caches() -> bool:
 	return _prepare_caches
+
+
+func set_dynamic_fields(dynamic: bool) -> void:
+	_dynamic_fields = dynamic
+
+
+func get_dynamic_fields() -> bool:
+	return _dynamic_fields
 
 
 func set_function(name: String, callable: Callable) -> void:
@@ -68,6 +83,8 @@ func _build_core_options() -> Dictionary:
 		options["strictAccess"] = true
 	if _prepare_caches:
 		options["prepareCaches"] = true
+	if _dynamic_fields:
+		options["dynamicFields"] = true
 	if _translations != null and _translations._translations != null:
 		options["translations"] = _translations._translations
 	var functions := {}

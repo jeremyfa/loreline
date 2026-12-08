@@ -554,6 +554,7 @@ class Loreline:
         strict_access: bool = False,
         translations: Any = None,
         prepare_caches: bool = False,
+        dynamic_fields: bool = False,
     ) -> Interpreter:
         """Start playing a parsed script.
 
@@ -568,6 +569,10 @@ class Loreline:
             translations: Optional translations map from ``load_locale()``.
             prepare_caches: If True, the caches of the interpreter are prepared
                 before the script starts, like ``Interpreter.prepare_caches()``.
+            dynamic_fields: If True, the objects that hold fields may hold names
+                the script doesn't declare for them. When False (the default),
+                the interpreter takes shortcuts from what the script declares
+                to run faster.
 
         Returns:
             The running Interpreter instance.
@@ -577,6 +582,7 @@ class Loreline:
             "strictAccess": strict_access,
             "translations": translations,
             "prepareCaches": prepare_caches,
+            "dynamicFields": dynamic_fields,
         })
 
         internal = _core.loreline_Loreline.play(
@@ -601,6 +607,7 @@ class Loreline:
         strict_access: bool = False,
         translations: Any = None,
         prepare_caches: bool = False,
+        dynamic_fields: bool = False,
     ) -> Interpreter:
         """Resume a script from saved state.
 
@@ -616,6 +623,10 @@ class Loreline:
             translations: Optional translations map from ``load_locale()``.
             prepare_caches: If True, the caches of the interpreter are prepared
                 before the script starts, like ``Interpreter.prepare_caches()``.
+            dynamic_fields: If True, the objects that hold fields may hold names
+                the script doesn't declare for them. When False (the default),
+                the interpreter takes shortcuts from what the script declares
+                to run faster.
 
         Returns:
             The running Interpreter instance.
@@ -625,6 +636,7 @@ class Loreline:
             "strictAccess": strict_access,
             "translations": translations,
             "prepareCaches": prepare_caches,
+            "dynamicFields": dynamic_fields,
         })
 
         internal = _core.loreline_Loreline.resume(

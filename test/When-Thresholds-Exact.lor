@@ -1,0 +1,230 @@
+// Thresholds as intervals: a rule outranks another one when the numbers it
+// accepts all lie within what the other one accepts. An exact number (`==`,
+// `is`) is the narrowest interval. Intervals that only overlap take turns,
+// `!=` is not a threshold, and the criteria count still comes first.
+
+state
+  day: 7
+  visits: 10
+  a: 150
+  tips: 30
+  ready: true
+
+beat Start
+  // An exact number outranks a bound that accepts it
+  Week()
+  Week()
+  day = 5
+  Week()
+  day = 2
+  Week()
+  Week done.
+
+  // With `is`, other criteria, and the number written first
+  day = 7
+  Word()
+  Word()
+  Word done.
+
+  // The criteria count comes first: a range written with two criteria wins
+  // against an exact number, although the number is narrower
+  Count()
+  Count()
+  Count done.
+
+  // The same goes for a bound against a range: no interval lies within the
+  // other one, and the range has more criteria
+  Open()
+  Open()
+  a = 300
+  Open()
+  a = 50
+  Open()
+  Open done.
+
+  // Ranges that only overlap take turns where both apply
+  Overlap()
+  Overlap()
+  Overlap()
+  tips = 70
+  Overlap()
+  tips = 15
+  Overlap()
+  Overlap done.
+
+  // `!=` only leaves a number out: it takes turns with a bound
+  day = 20
+  Except()
+  Except()
+  Except()
+  Except done.
+
+  // The number written first
+  visits = 30
+  Flipped()
+  Flipped()
+  visits = 10
+  Flipped()
+  Flipped done.
+
+  // An exact number brought by an insertion outranks a bound of the block
+  day = 7
+  Outer()
+  Outer()
+  day = 8
+  Outer()
+  Outer done.
+
+  // Played once, the exact number only outranks until it is played
+  day = 7
+  First()
+  First()
+  First()
+
+beat Week
+  when
+    day > 3
+      Late in the week.
+    day == 7
+      Day seven.
+    true
+      Early days.
+
+beat Word
+  when
+    ready and 3 < day
+      Past three, ready.
+    day is 7 and ready
+      Seven, ready.
+
+beat Count
+  when
+    visits == 10
+      Exactly ten.
+    visits > 5 and visits < 50
+      Between five and fifty.
+
+beat Open
+  when
+    a > 100
+      Above 100.
+    a <= 200 and a > 10
+      Up to 200.
+
+beat Overlap
+  when
+    tips > 20 and tips < 100
+      Range A.
+    tips > 10 and tips < 50
+      Range B.
+
+beat Except
+  when
+    day != 7
+      Not the seventh.
+    day > 10
+      After the tenth.
+
+beat Flipped
+  when
+    5 < visits
+      More than five.
+    20 < visits
+      More than twenty.
+
+beat Outer
+  when
+    day > 3
+      Past the third.
+    + Special
+
+beat Special
+  when
+    day == 7
+      The seventh day.
+
+beat First
+  when
+    - day == 7
+      The seventh day, once.
+    day > 3
+      Past the third again.
+
+/*
+<test>
+- expected: |
+    ~ Day seven.
+
+    ~ Day seven.
+
+    ~ Late in the week.
+
+    ~ Early days.
+
+    ~ Week done.
+
+    ~ Seven, ready.
+
+    ~ Seven, ready.
+
+    ~ Word done.
+
+    ~ Between five and fifty.
+
+    ~ Between five and fifty.
+
+    ~ Count done.
+
+    ~ Up to 200.
+
+    ~ Up to 200.
+
+    ~ Above 100.
+
+    ~ Up to 200.
+
+    ~ Open done.
+
+    ~ Range A.
+
+    ~ Range B.
+
+    ~ Range A.
+
+    ~ Range A.
+
+    ~ Range B.
+
+    ~ Overlap done.
+
+    ~ Not the seventh.
+
+    ~ After the tenth.
+
+    ~ Not the seventh.
+
+    ~ Except done.
+
+    ~ More than twenty.
+
+    ~ More than twenty.
+
+    ~ More than five.
+
+    ~ Flipped done.
+
+    ~ The seventh day.
+
+    ~ The seventh day.
+
+    ~ Past the third.
+
+    ~ Outer done.
+
+    ~ The seventh day, once.
+
+    ~ Past the third again.
+
+    ~ Past the third again.
+</test>
+*/

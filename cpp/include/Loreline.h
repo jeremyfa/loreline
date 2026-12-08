@@ -455,6 +455,11 @@ LORELINE_PUBLIC void Loreline_optionsSetStrictAccess(
  * interpreter before the script starts, like Loreline_prepareCaches(). */
 LORELINE_PUBLIC void Loreline_optionsSetPrepareCaches(
     Loreline_InterpreterOptions* options, bool prepare);
+/* With dynamic true, the objects that hold fields may hold names the script doesn't
+ * declare for them. When false (the default), the script alone tells where a name can
+ * live, and the interpreter takes shortcuts from it to run faster. */
+LORELINE_PUBLIC void Loreline_optionsSetDynamicFields(
+    Loreline_InterpreterOptions* options, bool dynamic);
 LORELINE_PUBLIC void Loreline_optionsSetTranslations(
     Loreline_InterpreterOptions* options, Loreline_Translations* translations);
 LORELINE_PUBLIC void Loreline_optionsAddFunction(

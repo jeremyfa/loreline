@@ -177,7 +177,8 @@ namespace Loreline
                     StrictAccess = false,
                     CustomCreateFields = null,
                     Translations = null,
-                    PrepareCaches = false
+                    PrepareCaches = false,
+                    DynamicFields = false
                 };
             }
 
@@ -207,6 +208,18 @@ namespace Loreline
             /// before the script starts, like Interpreter.PrepareCaches().
             /// </summary>
             public bool PrepareCaches;
+
+            /// <summary>
+            /// Tells whether the objects that hold fields may hold names the script
+            /// doesn't declare for them, like a state of a beat that answers for a
+            /// name declared in the root state only. Set it to true when the host
+            /// provides such objects.
+            /// When false (the default), the script alone tells where a name can live,
+            /// and the interpreter takes shortcuts from it to run faster. When true,
+            /// every scope is asked for every name, which is slower on large when
+            /// blocks and gives the same result otherwise.
+            /// </summary>
+            public bool DynamicFields;
         }
 
         /// <summary>
@@ -268,7 +281,7 @@ namespace Loreline
                 handleDialogueWrap,
                 handleChoiceWrap,
                 handleFinishWrap,
-                new Runtime.InterpreterOptions(this, functionsWrap, options.StrictAccess, createFieldsWrap, null, null, options.PrepareCaches),
+                new Runtime.InterpreterOptions(this, functionsWrap, options.StrictAccess, createFieldsWrap, null, null, options.PrepareCaches, options.DynamicFields),
                 null
             );
         }
@@ -308,7 +321,7 @@ namespace Loreline
                 handleDialogueWrap,
                 handleChoiceWrap,
                 handleFinishWrap,
-                new Runtime.InterpreterOptions(this, functionsWrap, options.StrictAccess, createFieldsWrap, translationsWrap, null, options.PrepareCaches),
+                new Runtime.InterpreterOptions(this, functionsWrap, options.StrictAccess, createFieldsWrap, translationsWrap, null, options.PrepareCaches, options.DynamicFields),
                 null
             );
         }
@@ -345,6 +358,7 @@ namespace Loreline
                 WrapCreateFields(this, customCreateFields),
                 null,
                 null,
+                false,
                 false
             );
 

@@ -9,7 +9,7 @@
 #endif
 
 LorelineOptions::LorelineOptions()
-		: _strict_access(false), _prepare_caches(false) {
+		: _strict_access(false), _prepare_caches(false), _dynamic_fields(false) {
 }
 
 LorelineOptions::~LorelineOptions() {
@@ -106,6 +106,10 @@ void LorelineOptions::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_prepare_caches"), &LorelineOptions::get_prepare_caches);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "prepare_caches"), "set_prepare_caches", "get_prepare_caches");
 
+	ClassDB::bind_method(D_METHOD("set_dynamic_fields", "dynamic"), &LorelineOptions::set_dynamic_fields);
+	ClassDB::bind_method(D_METHOD("get_dynamic_fields"), &LorelineOptions::get_dynamic_fields);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "dynamic_fields"), "set_dynamic_fields", "get_dynamic_fields");
+
 	ClassDB::bind_method(D_METHOD("set_function", "name", "callable"), &LorelineOptions::set_function);
 	ClassDB::bind_method(D_METHOD("set_async_function", "name", "callable"), &LorelineOptions::set_async_function);
 	ClassDB::bind_method(D_METHOD("remove_function", "name"), &LorelineOptions::remove_function);
@@ -126,6 +130,14 @@ void LorelineOptions::set_prepare_caches(bool prepare) {
 
 bool LorelineOptions::get_prepare_caches() const {
 	return _prepare_caches;
+}
+
+void LorelineOptions::set_dynamic_fields(bool dynamic) {
+	_dynamic_fields = dynamic;
+}
+
+bool LorelineOptions::get_dynamic_fields() const {
+	return _dynamic_fields;
 }
 
 void LorelineOptions::set_function(const String &name, const Callable &fn) {
@@ -232,6 +244,10 @@ Loreline_InterpreterOptions *LorelineOptions::build_native_options(
 		Loreline_optionsSetPrepareCaches(opts, true);
 	}
 
+	if (_dynamic_fields) {
+		Loreline_optionsSetDynamicFields(opts, true);
+	}
+
 	// Set translations from the LorelineTranslations wrapper if attached.
 	// The wrapper owns the underlying handle; we just borrow the pointer for
 	// the duration of options building (Loreline_optionsSetTranslations does
@@ -296,6 +312,12 @@ String LorelineOptions::build_js_options_json() const {
 	if (_prepare_caches) {
 		if (has_prev) json += ",";
 		json += "\"prepareCaches\":true";
+		has_prev = true;
+	}
+
+	if (_dynamic_fields) {
+		if (has_prev) json += ",";
+		json += "\"dynamicFields\":true";
 		has_prev = true;
 	}
 

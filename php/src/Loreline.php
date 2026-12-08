@@ -57,6 +57,9 @@ final class Loreline
      * - translations: a translations map from loadLocale()
      * - prepareCaches: bool, if true the caches of the interpreter are prepared
      *   before the script starts, like Interpreter::prepareCaches()
+     * - dynamicFields: bool, if true the objects that hold fields may hold names
+     *   the script doesn't declare for them. When false (the default), the
+     *   interpreter takes shortcuts from what the script declares to run faster
      */
     public static function play(
         Script $script,
@@ -191,6 +194,7 @@ final class Loreline
             'strictAccess' => (bool) ($options['strictAccess'] ?? false),
             'translations' => $options['translations'] ?? null,
             'prepareCaches' => (bool) ($options['prepareCaches'] ?? false),
+            'dynamicFields' => (bool) ($options['dynamicFields'] ?? false),
         ]);
     }
 

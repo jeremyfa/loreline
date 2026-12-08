@@ -2102,7 +2102,7 @@ class Server {
             case NWhenStatement:
                 return makeWhenHover(cast node, content);
             case NWhenRule:
-                return makeWhenRuleHover(cast node, content);
+                return makeWhenRuleHover(cast node, content, lens);
             case NImportStatement:
                 return makeImportHover(cast node, content);
             case NFunctionDecl:
@@ -2172,6 +2172,14 @@ class Server {
                 final op = wordOperatorOf(cast node);
                 if (op != null) {
                     return makeHover(hoverName(op.word, I18n.t('operator')), [operatorDoc(op.word)], content, node);
+                }
+                // A symbol operator in the condition of a when rule: the rule itself
+                var parent:Node = lens.getParentNode(node);
+                while (parent != null && (parent is NUnary || parent is NBinary)) {
+                    parent = lens.getParentNode(parent);
+                }
+                if (parent != null && parent is NWhenRule && (cast parent:NWhenRule).insertion == null) {
+                    return makeWhenRuleHover(cast parent, content, lens);
                 }
                 return makeHover(hoverTitle(I18n.t('Expression')), hoverDescriptionForNode(cast node), content, node);
             case NExpr | NAssign:
@@ -3277,7 +3285,7 @@ class Server {
         return makeHover(hoverTitle(I18n.t('When'), when.strategy), description, content, when);
     }
 
-    function makeWhenRuleHover(rule:NWhenRule, content:String):Hover {
+    function makeWhenRuleHover(rule:NWhenRule, content:String, lens:Lens):Hover {
         final description = hoverDescriptionForNode(rule);
         if (description.length > 0) description.push('');
         if (rule.insertion != null) {
@@ -3290,6 +3298,23 @@ class Server {
             final alwaysEligible = rule.condition == null || AstUtils.isLiteralTrue(rule.condition);
             description.push(alwaysEligible ? I18n.t('Always applies') : I18n.count(criteria, '{n} condition', '{n} conditions'));
             if (rule.once) description.push(I18n.t('Played only once'));
+            // Thresholds: which rule plays when several apply
+            final when = lens.getFirstParentOfType(rule, NWhenStatement);
+            final outrankers = when != null && when.strategy == null ? lens.whenOutrankers(when) : null;
+            if (outrankers != null) {
+                final index = when.rules.indexOf(rule);
+                final before:Array<String> = [];
+                for (i in 0...outrankers.length) {
+                    if (outrankers[i] != null && outrankers[i].contains(index)) before.push('`' + Lens.printClause(when.rules[i].condition) + '`');
+                }
+                if (before.length > 0) {
+                    description.push(I18n.t('Plays rather than {rules} when both apply', {rules: before.join(', ')}));
+                }
+                if (outrankers[index] != null) {
+                    final after = [for (j in outrankers[index]) '`' + Lens.printClause(when.rules[j].condition) + '`'];
+                    description.push(I18n.t('Left out when {rules} applies too', {rules: after.join(', ')}));
+                }
+            }
         }
         return makeHover(hoverTitle(I18n.t('When rule')), description, content, rule);
     }

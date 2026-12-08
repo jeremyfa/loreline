@@ -1,0 +1,181 @@
+// Thresholds across nested when blocks in different beats: a cascade of
+// insertions, the same beat inserted twice, a when block inside the body of a
+// rule, and what `first` and a custom strategy see of rules brought by an
+// insertion. Rules that compare the same variable outrank each other whatever
+// block they come from.
+
+state
+  gold: 200
+  info: ""
+
+// Writes down which rules are eligible and outranked, then plays the last eligible one
+function describe(rules)
+  var parts = []
+  var last = -1
+  for (rule in rules)
+    parts.add("${rule.index}:${rule.eligible}:${rule.outranked}")
+    if rule.eligible
+      last = rule.index
+  info = parts.join(" ")
+  return last
+
+beat Start
+  // A cascade: Top inserts Middle, which inserts Deep. The strictest rule
+  // that applies plays, wherever it is written
+  Top()
+  Top()
+  Top()
+  Top()
+  gold = 60
+  Top()
+  Top()
+  gold = 5
+  Top()
+  Cascade done.
+
+  // The same beat inserted twice: the strictest rule still plays
+  gold = 200
+  Twice()
+  Twice()
+  gold = 60
+  Twice()
+  Twice done.
+
+  // A when block in the body of a rule is a block of its own
+  gold = 200
+  Outer()
+  Outer()
+  gold = 60
+  Outer()
+  Outer()
+  Outer done.
+
+  // `first` follows the written order, through insertions too
+  gold = 200
+  Ordered()
+  Ordered()
+  Ordered done.
+
+  // A custom strategy sees which rules are outranked, across blocks too
+  Probe()
+  Info $info.
+
+  gold = 60
+  Probe()
+  Info $info.
+
+beat Top
+  when
+    + Middle
+    true
+      Nothing.
+
+beat Middle
+  when
+    gold > 10
+      Middle fine.
+    + Deep
+
+beat Deep
+  when
+    gold > 50
+      Deep well off.
+    gold > 100
+      Deep rich.
+
+beat Twice
+  when
+    + Deep
+    + Deep
+
+beat Outer
+  when
+    gold > 10
+      Outer fine.
+      when
+        gold > 100
+          Inner rich.
+        gold > 50
+          Inner well off.
+    gold > 100
+      Outer rich.
+      when
+        gold > 20
+          Inner fine.
+        gold > 150
+          Inner very rich.
+
+beat Ordered
+  when first
+    + Deep
+    gold > 150
+      Above 150.
+
+beat Probe
+  when describe
+    gold > 150
+      Above 150.
+    + Deep
+    gold > 20
+      Above 20.
+
+/*
+<test>
+- expected: |
+    ~ Deep rich.
+
+    ~ Deep rich.
+
+    ~ Deep rich.
+
+    ~ Deep rich.
+
+    ~ Deep well off.
+
+    ~ Deep well off.
+
+    ~ Nothing.
+
+    ~ Cascade done.
+
+    ~ Deep rich.
+
+    ~ Deep rich.
+
+    ~ Deep well off.
+
+    ~ Twice done.
+
+    ~ Outer rich.
+
+    ~ Inner very rich.
+
+    ~ Outer rich.
+
+    ~ Inner very rich.
+
+    ~ Outer fine.
+
+    ~ Inner well off.
+
+    ~ Outer fine.
+
+    ~ Inner well off.
+
+    ~ Outer done.
+
+    ~ Deep well off.
+
+    ~ Deep well off.
+
+    ~ Ordered done.
+
+    ~ Above 20.
+
+    ~ Info 0:true:false 1:true:true 2:true:true 3:true:true.
+
+    ~ Above 20.
+
+    ~ Info 0:false:false 1:true:false 2:false:false 3:true:true.
+</test>
+*/

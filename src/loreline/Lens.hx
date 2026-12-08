@@ -189,6 +189,76 @@ class WhenRun {
     public var byScore:Array<Int>;
 }
 
+/**
+ * The numbers a rule accepts for a value it compares with numbers, as an
+ * interval: `gold > 10` accepts what is above 10, `gold > 10 and gold <= 50`
+ * what is between 10 and 50, and `gold == 30` only 30. See
+ * Lens.whenOutrankers.
+ */
+@:structInit
+class WhenThreshold {
+    /** The value compared, as written */
+    public var value:String;
+    /** Whether the interval has a lower bound */
+    public var hasMin:Bool = false;
+    /** The lower bound */
+    public var min:Float = 0;
+    /** Whether the lower bound itself is left out (`>`) */
+    public var minExcluded:Bool = false;
+    /** Whether the interval has an upper bound */
+    public var hasMax:Bool = false;
+    /** The upper bound */
+    public var max:Float = 0;
+    /** Whether the upper bound itself is left out (`<`) */
+    public var maxExcluded:Bool = false;
+}
+
+/**
+ * What whenOutrankers compares between the rules of a when block.
+ */
+@:structInit
+class WhenRuleShape {
+    /** The intervals of the rule, one per value compared with numbers, sorted by value */
+    public var thresholds:Array<WhenThreshold>;
+    /**
+     * What two rules must share to compare: the criteria count, the clauses
+     * that are not thresholds, and the values compared with numbers
+     */
+    public var key:String;
+    /**
+     * The names the condition reads that a scope may hold (see
+     * Lens.isRootOnlyName), or null when there is none: two rules of
+     * different blocks only compare when each of them is the same variable
+     * for both
+     */
+    public var scopedNames:Null<Array<String>> = null;
+    /**
+     * Every name the condition reads, or null when there is none: what is
+     * checked instead of `scopedNames` when the script doesn't tell which
+     * names a scope may hold (see InterpreterOptions.dynamicFields)
+     */
+    public var names:Null<Array<String>> = null;
+}
+
+/**
+ * The shape of a when rule, kept even when it has none.
+ */
+@:structInit
+class WhenRuleShapeHolder {
+    public var shape:Null<WhenRuleShape> = null;
+}
+
+/**
+ * The outrankers of a when block or of a rule, kept even when there are none.
+ */
+@:structInit
+class WhenOutrankers {
+    /** For each rule of a block, the indices of the rules that outrank it */
+    public var byIndex:Null<Array<Null<Array<Int>>>> = null;
+    /** The rules that outrank a rule */
+    public var rules:Null<Array<NWhenRule>> = null;
+}
+
 class Lens {
     /** The script being analyzed */
     final script:Script;
@@ -228,6 +298,19 @@ class Lens {
 
     /** The indexable clauses of conditions, see indexClausesOf. */
     final indexClauses:NodeIdMap<Array<WhenIndexClause>> = new NodeIdMap();
+
+    /** The outrankers of the rules of when blocks, by block, see whenOutrankers. */
+    final whenBlockOutrankers:NodeIdMap<WhenOutrankers> = new NodeIdMap();
+
+    /** The shapes of when rules, by rule, see whenRuleShape. */
+    final whenRuleShapes:NodeIdMap<WhenRuleShapeHolder> = new NodeIdMap();
+
+    static final NO_SHAPE:WhenRuleShapeHolder = {};
+
+    /** The outrankers of when rules, by rule, see whenRuleOutrankers. */
+    final whenRuleOutrankersById:NodeIdMap<WhenOutrankers> = new NodeIdMap();
+
+    static final NO_OUTRANKERS:WhenOutrankers = {};
 
     /** The runs of plain rules of when blocks, by block then start index, see whenRun. */
     final whenRuns:NodeIdMap<Map<Int, WhenRun>> = new NodeIdMap();
@@ -1237,6 +1320,299 @@ class Lens {
         return run;
     }
 
+    /**
+     * For each rule of a when block, the indices of the rules of the block that
+     * outrank it, or null when none does. The whole result is null when no rule
+     * of the block is outranked.
+     *
+     * A threshold is a clause that compares a value with a number
+     * (`gold > 10`, `3 <= level`, `day == 7`). The thresholds of a rule on a
+     * value tell which numbers the rule accepts for it, as an interval:
+     * above 10 for `gold > 10`, between 10 and 50 for
+     * `gold > 10 and gold < 50`, only 7 for `day == 7`.
+     *
+     * A rule outranks another one when both have as many criteria, the same
+     * clauses besides their thresholds, thresholds on the same values, and
+     * every interval of the first lies within the one of the second, one of
+     * them at least being narrower: `gold > 100` outranks `gold > 10`,
+     * `hp < 10` outranks `hp < 50`, `level > 3` outranks `level >= 3`, and
+     * `day == 7` outranks `day > 3`. Intervals that only overlap don't
+     * outrank each other. When both rules are eligible, the default strategy
+     * only considers the one that outranks the other.
+     *
+     * Only pure conditions take part.
+     *
+     * This is what holds within a block, whatever runs. Rules of different
+     * blocks, collected together through insertions, outrank each other the
+     * same way when their names are the same variables, which only the
+     * interpreter knows: see whenRuleShape and Interpreter.isOutranked.
+     */
+    public function whenOutrankers(when:NWhenStatement):Null<Array<Null<Array<Int>>>> {
+        final cached = whenBlockOutrankers.get(when.id);
+        if (cached != null) return cached.byIndex;
+
+        // Rules that may compare, grouped by what they must share
+        final count = when.rules.length;
+        final shapes:Array<Null<WhenRuleShape>> = [for (_ in 0...count) null];
+        final groups:Map<String, Array<Int>> = new Map();
+        var anyGroup = false;
+        for (i in 0...count) {
+            final rule = when.rules[i];
+            final shape = whenRuleShape(rule);
+            if (shape == null) continue;
+            shapes[i] = shape;
+            final keyString = shape.key;
+            final group = groups.get(keyString);
+            if (group == null) {
+                groups.set(keyString, [i]);
+            }
+            else {
+                group.push(i);
+                anyGroup = true;
+            }
+        }
+
+        var result:Null<Array<Null<Array<Int>>>> = null;
+        if (anyGroup) {
+            for (group in groups) {
+                if (group.length < 2) continue;
+                for (i in group) {
+                    for (j in group) {
+                        if (i == j || !thresholdsOutrank(shapes[j].thresholds, shapes[i].thresholds)) continue;
+                        if (result == null) result = [for (_ in 0...count) null];
+                        if (result[i] == null) result[i] = [];
+                        result[i].push(j);
+                    }
+                }
+            }
+            if (result != null) {
+                for (list in result) {
+                    if (list != null) list.sort((x, y) -> x - y);
+                }
+            }
+        }
+
+        whenBlockOutrankers.set(when.id, result != null ? {byIndex: result} : NO_OUTRANKERS);
+        for (i in 0...count) {
+            final list = result != null ? result[i] : null;
+            whenRuleOutrankersById.set(when.rules[i].id, list != null ? {rules: [for (j in list) when.rules[j]]} : NO_OUTRANKERS);
+        }
+        return result;
+    }
+
+    /**
+     * What a rule with thresholds compares with other rules, or null for a
+     * rule that never outranks another one nor is outranked: an insertion, a
+     * rule without threshold, or a condition that is not pure. See
+     * whenOutrankers.
+     *
+     * Rules of the same block with the same key compare with thresholdsOutrank
+     * alone, which whenOutrankers does once. Rules of different blocks may
+     * read different variables under the same name: the interpreter also
+     * checks the names of `scopedNames` where the rules were collected.
+     */
+    public function whenRuleShape(rule:NWhenRule):Null<WhenRuleShape> {
+        final cached = whenRuleShapes.get(rule.id);
+        if (cached != null) return cached.shape;
+        final shape = computeWhenRuleShape(rule);
+        whenRuleShapes.set(rule.id, shape != null ? {shape: shape} : NO_SHAPE);
+        return shape;
+    }
+
+    function computeWhenRuleShape(rule:NWhenRule):Null<WhenRuleShape> {
+        if (rule.insertion != null || rule.condition == null || !isPureCondition(rule.condition)) return null;
+        final others:Array<NExpr> = [];
+        final thresholds:Array<WhenThreshold> = [];
+        for (clause in topLevelClauses(rule.condition)) {
+            if (AstUtils.isLiteralTrue(clause)) continue;
+            final threshold = thresholdOf(clause);
+            if (threshold != null) {
+                thresholds.push(threshold);
+            }
+            else {
+                others.push(clause);
+            }
+        }
+        // Most rules have no threshold: nothing is printed for them
+        if (thresholds.length == 0) return null;
+        // One interval per value: clauses on the same value narrow it down
+        thresholds.sort((a, b) -> a.value == b.value ? 0 : (a.value < b.value ? -1 : 1));
+        var k = 1;
+        while (k < thresholds.length) {
+            if (thresholds[k - 1].value == thresholds[k].value) {
+                narrowThreshold(thresholds[k - 1], thresholds[k]);
+                thresholds.splice(k, 1);
+            }
+            else {
+                k++;
+            }
+        }
+        final texts = [for (clause in others) printClause(clause)];
+        texts.sort(Reflect.compare);
+        final key = new StringBuf();
+        key.add(whenRuleScore(rule));
+        for (text in texts) {
+            key.add('\n');
+            key.add(text);
+        }
+        key.add('\n');
+        for (threshold in thresholds) {
+            key.add('\n');
+            key.add(threshold.value);
+        }
+        // The names read anywhere in the condition, in `stats[slot].gold` as
+        // well: `stats` and `slot`, not the field `gold`
+        var all:Null<Array<String>> = null;
+        var scoped:Null<Array<String>> = null;
+        final condition = rule.condition;
+        final visit = (node:Node) -> {
+            if (node is NAccess) {
+                final access:NAccess = cast node;
+                if (access.target == null) {
+                    if (all == null) all = [];
+                    if (!all.contains(access.name)) all.push(access.name);
+                    if (!isRootOnlyName(access.name)) {
+                        if (scoped == null) scoped = [];
+                        if (!scoped.contains(access.name)) scoped.push(access.name);
+                    }
+                }
+            }
+        };
+        visit(condition);
+        condition.each((node, parent) -> visit(node));
+        if (all != null) all.sort(Reflect.compare);
+        if (scoped != null) scoped.sort(Reflect.compare);
+        return {thresholds: thresholds, key: key.toString(), scopedNames: scoped, names: all};
+    }
+
+    /**
+     * Whether the thresholds of a rule make it outrank another rule with the
+     * same key, see whenRuleShape.
+     */
+    public static function shapeOutranks(a:WhenRuleShape, b:WhenRuleShape):Bool {
+        return thresholdsOutrank(a.thresholds, b.thresholds);
+    }
+
+    /**
+     * The rules of its when block that outrank a rule, or null when none does,
+     * see whenOutrankers.
+     */
+    public function whenRuleOutrankers(rule:NWhenRule):Null<Array<NWhenRule>> {
+        var cached = whenRuleOutrankersById.get(rule.id);
+        if (cached == null) {
+            final when = getFirstParentOfType(rule, NWhenStatement);
+            if (when == null) return null;
+            whenOutrankers(when);
+            cached = whenRuleOutrankersById.get(rule.id);
+            if (cached == null) return null;
+        }
+        return cached.rules;
+    }
+
+    /** Narrows an interval down to what another interval on the same value accepts too. */
+    static function narrowThreshold(into:WhenThreshold, other:WhenThreshold):Void {
+        if (other.hasMin && (!into.hasMin || other.min > into.min || (other.min == into.min && other.minExcluded))) {
+            into.hasMin = true;
+            into.min = other.min;
+            into.minExcluded = other.minExcluded;
+        }
+        if (other.hasMax && (!into.hasMax || other.max < into.max || (other.max == into.max && other.maxExcluded))) {
+            into.hasMax = true;
+            into.max = other.max;
+            into.maxExcluded = other.maxExcluded;
+        }
+    }
+
+    /**
+     * Whether intervals on the same values, given in the same order, accept
+     * nothing that the others refuse, one of them at least accepting less:
+     * every number that satisfies the first rule satisfies the second one,
+     * and not the other way round.
+     */
+    static function thresholdsOutrank(a:Array<WhenThreshold>, b:Array<WhenThreshold>):Bool {
+        var narrower = false;
+        for (k in 0...a.length) {
+            final x = a[k];
+            final y = b[k];
+            if (y.hasMin) {
+                if (!x.hasMin || x.min < y.min || (x.min == y.min && y.minExcluded && !x.minExcluded)) return false;
+                if (x.min != y.min || x.minExcluded != y.minExcluded) narrower = true;
+            }
+            else if (x.hasMin) {
+                narrower = true;
+            }
+            if (y.hasMax) {
+                if (!x.hasMax || x.max > y.max || (x.max == y.max && y.maxExcluded && !x.maxExcluded)) return false;
+                if (x.max != y.max || x.maxExcluded != y.maxExcluded) narrower = true;
+            }
+            else if (x.hasMax) {
+                narrower = true;
+            }
+        }
+        return narrower;
+    }
+
+    /**
+     * For a clause that compares a value with a number (`gold > 10`,
+     * `3 <= level`, `heat < -5`, `day == 7`, `day is 7`), the numbers it
+     * accepts, otherwise null. `!=` is not such a clause: it leaves a number
+     * out instead of telling how far a value must go.
+     */
+    static function thresholdOf(expr:NExpr):Null<WhenThreshold> {
+        if (expr.parens != 0 || !(expr is NBinary)) return null;
+        final binary:NBinary = cast expr;
+        var equal = false;
+        var greater = false;
+        var excluded = false;
+        switch binary.op {
+            case OpGreater: greater = true; excluded = true;
+            case OpGreaterEq: greater = true;
+            case OpLess: excluded = true;
+            case OpLessEq:
+            case OpEquals(_): equal = true;
+            case _: return null;
+        }
+        var number = numberLiteralOf(binary.right);
+        var value = binary.left;
+        // `gold > 10` holds a lower bound, and so does `10 < gold`
+        var lower = greater;
+        if (number == null) {
+            number = numberLiteralOf(binary.left);
+            value = binary.right;
+            lower = !greater;
+        }
+        if (number == null || !(value is NAccess || value is NArrayAccess)) return null;
+        final threshold:WhenThreshold = {value: printClause(value)};
+        if (equal || lower) {
+            threshold.hasMin = true;
+            threshold.min = number;
+            threshold.minExcluded = !equal && excluded;
+        }
+        if (equal || !lower) {
+            threshold.hasMax = true;
+            threshold.max = number;
+            threshold.maxExcluded = !equal && excluded;
+        }
+        return threshold;
+    }
+
+    /** The value of a number literal, with a minus sign or not, otherwise null. */
+    static function numberLiteralOf(expr:NExpr):Null<Float> {
+        if (expr is NUnary) {
+            final unary:NUnary = cast expr;
+            switch unary.op {
+                case OpMinus:
+                    final operand = numberLiteralOf(unary.operand);
+                    return operand != null ? -operand : null;
+                case _:
+                    return null;
+            }
+        }
+        if (!isNumberLiteral(expr)) return null;
+        final number = Std.parseFloat(Std.string((cast expr:NLiteral).value));
+        return Math.isNaN(number) ? null : number;
+    }
+
     public function findBeatByNameFromNode(name:String, node:Node):Null<NBeatDecl> {
 
         var byName = beatsByNameFromNode.get(node.id);
@@ -1540,10 +1916,7 @@ class Lens {
      * Things worth pointing out in a when block, for editors:
      * - a strategy that is neither `first`, `pick` nor a function of the script;
      * - a `-` glued to the condition at the start of a rule, which is a minus sign,
-     *   not the mark of a rule played once;
-     * - thresholds with the default strategy: two rules comparing the same value
-     *   with a number, with as many criteria, tie. The one played least recently
-     *   wins, not the first that matches, which `when first` does.
+     *   not the mark of a rule played once.
      */
     public function getWhenWarnings(when:NWhenStatement):Array<WhenWarning> {
 
@@ -1559,8 +1932,6 @@ class Lens {
             });
         }
 
-        final comparedValues:Map<String, Bool> = new Map();
-        var thresholdWarned = false;
         for (rule in when.rules) {
             if (rule.insertion != null || rule.condition == null) {
                 continue;
@@ -1576,25 +1947,6 @@ class Lens {
                             isWarning: true
                         });
                     case _:
-                }
-            }
-
-            if (strategy == null && !thresholdWarned) {
-                final score = AstUtils.whenRuleScore(rule);
-                for (clause in topLevelClauses(rule.condition)) {
-                    final value = comparedValue(clause);
-                    if (value == null) continue;
-                    final key = score + ':' + value;
-                    if (comparedValues.exists(key)) {
-                        warnings.push({
-                            pos: clause.pos,
-                            message: I18n.t('With the default strategy, rules that compare `{value}` with a number and have as many criteria tie: the one played longest ago wins, not the first that matches. Use `when first` for thresholds.', {value: value}),
-                            isWarning: true
-                        });
-                        thresholdWarned = true;
-                        break;
-                    }
-                    comparedValues.set(key, true);
                 }
             }
         }
@@ -1624,22 +1976,11 @@ class Lens {
         return [expr];
     }
 
-    /**
-     * For a comparison of a value with a number (`gold > 10`, `3 <= level`),
-     * the value as written, otherwise null.
-     */
-    static function comparedValue(expr:NExpr):Null<String> {
-        if (!(expr is NBinary)) return null;
-        final binary:NBinary = cast expr;
-        switch binary.op {
-            case OpGreater | OpGreaterEq | OpLess | OpLessEq:
-            case _: return null;
-        }
-        final value = isNumberLiteral(binary.right) ? binary.left : isNumberLiteral(binary.left) ? binary.right : null;
-        if (value == null || !(value is NAccess || value is NArrayAccess)) return null;
+    /** A clause as written, without comments, to compare clauses of rules. */
+    public static function printClause(expr:NExpr):String {
         final printer = new Printer();
         printer.enableComments = false;
-        return printer.print(value).trim();
+        return printer.print(expr).trim();
     }
 
     static function isNumberLiteral(expr:NExpr):Bool {

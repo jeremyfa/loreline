@@ -1,0 +1,165 @@
+// Thresholds with the default strategy: among eligible rules with as many
+// criteria, a rule whose thresholds are stricter outranks the others, so the
+// strictest one that applies plays every time instead of taking turns.
+
+state
+  gold: 200
+  hp: 5
+  level: 5
+  mood: "happy"
+
+beat Start
+  // Lower bounds
+  Wealth()
+  Wealth()
+  Wealth()
+  gold = 50
+  Wealth()
+  Wealth()
+  gold = 5
+  Wealth()
+
+  // Upper bounds, a chain of three
+  Health()
+  Health()
+  hp = 30
+  Health()
+  Health()
+  hp = 70
+  Health()
+  hp = 95
+  Health()
+  After health.
+
+  // The same other criteria, in any order
+  gold = 200
+  Cheer()
+  Cheer()
+  gold = 50
+  Cheer()
+  mood = "sad"
+  Cheer()
+  After cheer.
+
+  // Nested ranges
+  gold = 30
+  Range()
+  Range()
+  gold = 70
+  Range()
+  Range()
+
+  // The same number, excluded or not
+  Level()
+  Level()
+  level = 3
+  Level()
+
+  // A rule played once only outranks until it is played
+  gold = 200
+  First()
+  First()
+  First()
+
+beat Wealth
+  when
+    gold > 100
+      Rich.
+    gold > 10
+      Comfortable.
+    true
+      Broke.
+
+beat Health
+  when
+    hp < 90
+      Scratched.
+    hp < 10
+      Dying.
+    hp < 50
+      Wounded.
+
+beat Cheer
+  when
+    mood is "happy" and gold > 100
+      Rich and happy.
+    gold > 10 and mood is "happy"
+      Happy.
+
+beat Range
+  when
+    gold > 10 and gold < 100
+      Wide range.
+    gold > 20 and gold < 50
+      Narrow range.
+
+beat Level
+  when
+    level >= 3
+      Three or more.
+    level > 3
+      Above three.
+
+beat First
+  when
+    - gold > 100
+      Rich for the first time.
+    gold > 10
+      Comfortable again.
+
+/*
+<test>
+- expected: |
+    ~ Rich.
+
+    ~ Rich.
+
+    ~ Rich.
+
+    ~ Comfortable.
+
+    ~ Comfortable.
+
+    ~ Broke.
+
+    ~ Dying.
+
+    ~ Dying.
+
+    ~ Wounded.
+
+    ~ Wounded.
+
+    ~ Scratched.
+
+    ~ After health.
+
+    ~ Rich and happy.
+
+    ~ Rich and happy.
+
+    ~ Happy.
+
+    ~ After cheer.
+
+    ~ Narrow range.
+
+    ~ Narrow range.
+
+    ~ Wide range.
+
+    ~ Wide range.
+
+    ~ Above three.
+
+    ~ Above three.
+
+    ~ Three or more.
+
+    ~ Rich for the first time.
+
+    ~ Comfortable again.
+
+    ~ Comfortable again.
+</test>
+*/

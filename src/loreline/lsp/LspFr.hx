@@ -136,6 +136,8 @@ class LspFr {
         '{n} condition' => '{n} condition',
         '{n} conditions' => '{n} conditions',
         'Played only once' => 'Jouée une seule fois',
+        'Plays rather than {rules} when both apply' => "Jouée plutôt que {rules} quand les deux s'appliquent",
+        'Left out when {rules} applies too' => "Écartée quand {rules} s'applique aussi",
         'Brings in the rules of the first when block of the inserted beat.' => 'Reprend les règles du premier bloc when du beat inséré.',
         'Brings in the rules of the first when block of the inserted beat. Its condition only decides whether they are brought in.' => 'Reprend les règles du premier bloc when du beat inséré. Sa condition décide seulement si elles sont reprises.',
         'Plays the most specific rule that applies, and takes turns between equally specific ones.' => "Joue la règle la plus spécifique qui s'applique, et alterne en cas d'égalité.",
