@@ -129,8 +129,8 @@ func _on_dialogue(interp: LorelineInterpreter, character: String, text: String, 
 
 	if character != "":
 		# Resolve display name
-		var display_name: String = interp.get_character_field(character, "name")
-		if display_name != "":
+		var display_name = interp.get_character_field(character, "name")
+		if display_name is String and display_name != "":
 			character = display_name
 
 		# Character name + dialogue on same line (matching Unity/web)
