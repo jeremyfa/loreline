@@ -2047,7 +2047,12 @@ jobs:
       - name: Unpack and build
         shell: bash
         run: |
-          unzip -qo loreline-sdl3.zip -d loreline-sdl3
+          # Recent Windows images no longer ship unzip with Git Bash
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -qo loreline-sdl3.zip -d loreline-sdl3
+          else
+            7z x -y -oloreline-sdl3 loreline-sdl3.zip >/dev/null
+          fi
           cd loreline-sdl3
           chmod +x build-*.sh 2>/dev/null || true
           ${{ matrix.script }}
