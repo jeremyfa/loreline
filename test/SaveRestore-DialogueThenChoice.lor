@@ -4,12 +4,12 @@ state
 
 beat Main
   runs += 1
-  "Intro. runs=$runs"
+  `Intro. runs=$runs`
   choice
     Option A
-      "Picked A. runs=$runs"
+      `Picked A. runs=$runs`
     Option B
-      "Picked B. runs=$runs"
+      `Picked B. runs=$runs`
 
 /*
 <test>

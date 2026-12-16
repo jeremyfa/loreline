@@ -16,7 +16,7 @@ beat CounterExample
     Increment counter
       counter += 1
 
-  "tmpCounter=$tmpCounter counter=$counter"
+  `tmpCounter=$tmpCounter counter=$counter`
 
   choice
     Increment tmpCounter
@@ -25,7 +25,7 @@ beat CounterExample
     Increment counter
       counter += 1
 
-  "tmpCounter=$tmpCounter counter=$counter"
+  `tmpCounter=$tmpCounter counter=$counter`
 
   -> CounterExample
 

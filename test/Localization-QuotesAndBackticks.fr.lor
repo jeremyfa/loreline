@@ -1,0 +1,9 @@
+
+#welcome // "Welcome!"
+« Bienvenue ! »
+
+#note // `Note: the cafe is quiet.`
+`Remarque : le café est calme.`
+
+#special // "Today's special: $special"
+"Spécialité du jour : $special"

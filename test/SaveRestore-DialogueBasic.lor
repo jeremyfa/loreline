@@ -1,8 +1,8 @@
 
 beat Main
-  "First"
-  "Second"
-  "Third"
+  `First`
+  `Second`
+  `Third`
 
 /*
 <test>

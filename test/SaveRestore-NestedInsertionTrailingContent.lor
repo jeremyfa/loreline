@@ -13,14 +13,14 @@ beat StartA
   Back at root A.
 
 beat InsertA
-  "Before A."
+  `Before A.`
   choice
     Ins A
     +LeafA
-  "After A."
+  `After A.`
 
 beat LeafA
-  "Leaf A dialogue."
+  `Leaf A dialogue.`
 
 beat StartB
   choice
@@ -34,10 +34,10 @@ beat InsertB
     +LeafB
 
 beat LeafB
-  "Leaf B dialogue."
+  `Leaf B dialogue.`
   choice
     Deep B
-      "Picked deep B."
+      `Picked deep B.`
 
 /*
 <test>

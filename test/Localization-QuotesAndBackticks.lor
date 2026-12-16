@@ -1,0 +1,32 @@
+// A translated line follows the delimiters of its translation: double quotes
+// show, backticks don't. A translation can use other quotation marks.
+
+character barista
+  name: Alex
+
+beat Start
+  barista: "Welcome!" #welcome
+  `Note: the cafe is quiet.` #note
+  "Today's special: $special" #special
+
+state
+  special: mocha
+
+/*
+<test>
+- expected: |
+    Alex: "Welcome!"
+
+    ~ Note: the cafe is quiet.
+
+    ~ "Today's special: mocha"
+
+- translation: fr
+  expected: |
+    Alex: « Bienvenue ! »
+
+    ~ Remarque : le café est calme.
+
+    ~ "Spécialité du jour : mocha"
+</test>
+*/

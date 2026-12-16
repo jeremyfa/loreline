@@ -300,7 +300,7 @@ class AstPrinter {
                 final str:NStringLiteral = cast node;
                 switch str.quotes {
                     case Unquoted:
-                    case DoubleQuotes:
+                    case DoubleQuotes | Backticks:
                         add(" quotes=");
                         add(str.quotes.toString());
                 }

@@ -14,8 +14,8 @@ barista: <excited><loud>WELCOME BACK!</loud> It's been a while.</excited>
 // Testing space between text and tags (space should be ignored)
 barista: <slightly confused> Didn't you order something different last time?
 
-// Testing space between text and tags in double quotes (space should be preserved)
-barista: "<relaxed> Well, nevermind!"
+// Testing space between text and tags between backticks (space should be preserved)
+barista: `<relaxed> Well, nevermind!`
 
 // Testing tags in narrative text
 The espresso machine <whirs>makes a pleasant humming sound</whirs> as the <steam>hot vapor rises</steam>.
@@ -33,11 +33,11 @@ barista:
   </professional>
 
 /* Another multiline dialogue where white spaces between tags should be preserved */
-barista: "<enthusiastic>
+barista: `<enthusiastic>
 I personally recommend our Ethiopian roast.
 It has bright notes of citrus and chocolate.
 Perfect for an afternoon pick-me-up!
-</enthusiastic>"
+</enthusiastic>`
 
 /*
 <test>

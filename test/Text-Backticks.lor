@@ -1,0 +1,54 @@
+// Backticks delimit text without showing: the text stays literal, like
+// between double quotes, but nothing more is displayed. Backticks mixed with
+// more text are shown as they are.
+
+character barista
+  name: Alex
+
+state
+  tired: true
+  drink: latte
+
+beat Start
+  `The morning rush is over.`
+  barista: `One $drink, coming right up!`
+  `Note: the espresso machine is warm.`
+  barista: `<smile>Enjoy</smile> your drink.`
+  `Two lines
+  in one string.`
+  `Press \`Enter\` to "start"`
+  "Say `hi` to her"
+  `Code` is written between backticks.
+  choice
+    `Go outside if tired`
+      Fresh air.
+    Stay inside if tired
+      Cozy.
+
+/*
+<test>
+- choices: [0]
+  expected: |
+    ~ The morning rush is over.
+
+    Alex: One latte, coming right up!
+
+    ~ Note: the espresso machine is warm.
+
+    Alex: <<smile>>Enjoy<</smile>> your drink.
+
+    ~ Two lines
+        in one string.
+
+    ~ Press `Enter` to "start"
+
+    ~ "Say `hi` to her"
+
+    ~ `Code` is written between backticks.
+
+    + Go outside if tired
+    + Stay inside
+
+    ~ Fresh air.
+</test>
+*/

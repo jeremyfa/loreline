@@ -1,0 +1,2 @@
+args: [migrate-quotes, story.lor]
+stdoutContains: "Nothing to migrate"

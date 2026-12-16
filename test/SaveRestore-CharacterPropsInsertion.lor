@@ -6,14 +6,14 @@ character Alice
 beat Main
   choice
     Direct
-      Alice: "I'm $Alice.mood"
+      Alice: `I'm $Alice.mood`
     + MoodChange
 
 beat MoodChange
   Alice.mood = "happy"
   choice
     Greet
-      Alice: "I'm $Alice.mood!"
+      Alice: `I'm $Alice.mood!`
 
 /*
 <test>

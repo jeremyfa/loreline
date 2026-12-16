@@ -6,7 +6,7 @@ beat Main
   step += 1
   choice
     DirectA
-      "DirectA. step=$step"
+      `DirectA. step=$step`
       -> Second
     + InsertedA
 
@@ -14,21 +14,21 @@ beat InsertedA
   step += 1
   choice
     PickA
-      "PickA. step=$step"
+      `PickA. step=$step`
       -> Second
 
 beat Second
   step += 1
   choice
     DirectB
-      "DirectB. step=$step"
+      `DirectB. step=$step`
     + InsertedB
 
 beat InsertedB
   step += 1
   choice
     PickB
-      "PickB. step=$step"
+      `PickB. step=$step`
 
 /*
 <test>

@@ -8,7 +8,7 @@ A gentle murmur of conversation fills the space.
 The barista smiles and waves.
 
 // Double-quoted text with a colon stays as narrative
-"Total: three drinks served today."
+`Total: three drinks served today.`
 
 /*
 <test>

@@ -1,0 +1,48 @@
+// Text written entirely between double quotes shows its quotes: in narration,
+// dialogue and choice options. The quotes still keep the text literal: a colon
+// doesn't make a dialogue and a trailing `if` is not a condition.
+
+character barista
+  name: Alex
+
+state
+  tired: true
+  drink: latte
+
+beat Start
+  "The morning rush is over."
+  barista: "One $drink, coming right up!"
+  "Note: the espresso machine is warm."
+  barista: "<smile>Enjoy</smile> your drink."
+  "Two lines
+  in one string."
+  \"Kick! Punch!" said the poster.
+  choice
+    "Go outside if tired"
+      Fresh air.
+    Stay inside if tired
+      Cozy.
+
+/*
+<test>
+- choices: [0]
+  expected: |
+    ~ "The morning rush is over."
+
+    Alex: "One latte, coming right up!"
+
+    ~ "Note: the espresso machine is warm."
+
+    Alex: "<<smile>>Enjoy<</smile>> your drink."
+
+    ~ "Two lines
+        in one string."
+
+    ~ "Kick! Punch!" said the poster.
+
+    + "Go outside if tired"
+    + Stay inside
+
+    ~ Fresh air.
+</test>
+*/

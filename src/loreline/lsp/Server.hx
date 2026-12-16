@@ -2277,7 +2277,7 @@ class Server {
                             }
                         }
                     }
-                    else if (literal.quotes == DoubleQuotes) {
+                    else if (literal.quotes != Unquoted) {
                         if (literal.parts.length == 1) {
                             switch literal.parts[0].partType {
                                 case Raw(text):

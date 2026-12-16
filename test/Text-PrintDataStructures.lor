@@ -12,11 +12,11 @@ state
       count: 2
 
 beat Start
-  "Array: $fruits"
-  "Empty array: $empty"
-  "Mixed array: $mixed"
-  "Object: $menu"
-  "Nested: $nested"
+  `Array: $fruits`
+  `Empty array: $empty`
+  `Mixed array: $mixed`
+  `Object: $menu`
+  `Nested: $nested`
 
 /*
 <test>

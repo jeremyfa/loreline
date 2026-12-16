@@ -808,7 +808,7 @@ class Token {
         return switch (c) {
             case "{".code: advance(); makeToken(LBrace, startPos);
             case "}".code: advance(); makeToken(RBrace, startPos);
-            case '"'.code: tryReadUnquotedString() ?? readString(startPos);
+            case '"'.code | '`'.code: tryReadUnquotedString() ?? readString(startPos);
             case "[".code: advance(); makeLooseOrStrictAfterBracket(); makeToken(LBracket, startPos);
             case _:
                 tryReadUnquotedString() ?? switch (c) {
@@ -1200,6 +1200,11 @@ class Token {
      * @param c The character code to check
      * @return True if the character is whitespace, false otherwise
      */
+    /** Whether a character opens a delimited string: double quote or backtick */
+    inline function isQuoteChar(c:Int):Bool {
+        return c == '"'.code || c == '`'.code;
+    }
+
     inline function isWhitespace(c:Int):Bool {
         return c == " ".code || c == "\t".code;
     }
@@ -1472,7 +1477,7 @@ class Token {
             }
             return pos;
         }
-        if (c == '"'.code) {
+        if (isQuoteChar(c)) {
             return conditionGroupEnd(pos);
         }
         if (c == "(".code || c == "[".code) {
@@ -1519,10 +1524,10 @@ class Token {
         while (pos < this.length) {
             final c = input.uCharCodeAt(pos);
             if (c == "\n".code || c == "\r".code) return -1;
-            if (c == '"'.code) {
+            if (isQuoteChar(c)) {
                 // String: up to the closing quote, skipping escaped characters
                 pos++;
-                while (pos < this.length && input.uCharCodeAt(pos) != '"'.code) {
+                while (pos < this.length && input.uCharCodeAt(pos) != c) {
                     final sc = input.uCharCodeAt(pos);
                     if (sc == "\n".code || sc == "\r".code) return -1;
                     if (sc == "\\".code) pos++;
@@ -1701,7 +1706,7 @@ class Token {
                 var bracketLevel = 1;
                 while (pos < this.length && bracketLevel > 0) {
                     c = input.uCharCodeAt(pos);
-                    if (c == '"'.code) {
+                    if (isQuoteChar(c)) {
                         pos = scanStringEnd(pos, false);
                         if (pos == -1) return false;
                         continue;
@@ -1968,7 +1973,7 @@ class Token {
                 pos++;
                 while (pos < this.length) {
                     final bc = input.uCharCodeAt(pos);
-                    if (bc == '"'.code) {
+                    if (isQuoteChar(bc)) {
                         pos = scanStringEnd(pos, false);
                         if (pos == -1) {
                             pos = startPos;
@@ -2063,7 +2068,7 @@ class Token {
         var depth = 0;
         while (pos < this.length) {
             final c = input.uCharCodeAt(pos);
-            if (c == '"'.code) {
+            if (isQuoteChar(c)) {
                 pos = scanStringEnd(pos, false);
                 if (pos == -1) return -1;
                 continue;
@@ -2641,6 +2646,7 @@ class Token {
      * allowTags mirrors readString()'s allowTags = (parentBlockType() == KwBeat).
      */
     function scanStringEnd(startPos:Int, allowTags:Bool):Int {
+        final quote = input.uCharCodeAt(startPos); // " or `
         var p = startPos + 1; // skip opening "
         var inTag = false;    // mirrors readString()'s tagStart != -1
         while (p < length) {
@@ -2651,7 +2657,7 @@ class Token {
             // Only \n causes line increment in readString(); bare \r is a regular char
             if (c == '\n'.code) return -1;
             // Closing quote: only when not inside a tag (mirrors tagStart == -1 check)
-            if (c == '"'.code && !inTag) return p + 1;
+            if (c == quote && !inTag) return p + 1;
             // Tag open: guarded by allowTags, exactly like readString()
             if (allowTags && c == '<'.code && !inTag && isTagStart(p)) {
                 inTag = true;
@@ -2686,7 +2692,7 @@ class Token {
                             }
                             continue;
                         }
-                        if (ic == '"'.code) {
+                        if (isQuoteChar(ic)) {
                             p = scanStringEnd(p, allowTags);
                             if (p == -1) return -1;
                             continue;
@@ -2750,7 +2756,7 @@ class Token {
                         }
                         continue;
                     }
-                    if (ic == '"'.code) {
+                    if (isQuoteChar(ic)) {
                         p = scanStringEnd(p, allowTags);
                         if (p == -1) return -1;
                         continue;
@@ -2793,7 +2799,7 @@ class Token {
                 }
                 continue;
             }
-            if (ic == '"'.code) {
+            if (isQuoteChar(ic)) {
                 p = scanStringEnd(p, allowTags);
                 if (p == -1) return -1;
                 continue;
@@ -3004,7 +3010,7 @@ class Token {
         // When starting with a double quote, only treat as unquoted if more content follows
         // (either on the same line, or as a paragraph continuation on the next line).
         // Pure standalone "..." strings are left for readString() to handle.
-        if (c == '"'.code) {
+        if (isQuoteChar(c)) {
             final scanEndPos = scanStringEnd(pos, parent == KwBeat);
             if (scanEndPos == -1) return null;
 
@@ -3029,7 +3035,7 @@ class Token {
                 if (nextLinePos <= eolPos || nextLinePos >= length) return null;
                 final nextChar = input.uCharCodeAt(nextLinePos);
                 // Blank line, comment, or another quoted string -> not a continuation
-                if (nextChar == '\n'.code || nextChar == '\r'.code || nextChar == '"'.code ||
+                if (nextChar == '\n'.code || nextChar == '\r'.code || isQuoteChar(nextChar) ||
                     (nextChar == '/'.code && nextLinePos + 1 < length &&
                         (input.uCharCodeAt(nextLinePos + 1) == '/'.code || input.uCharCodeAt(nextLinePos + 1) == '*'.code))) return null;
                 // Check indent matches current column
@@ -3372,6 +3378,7 @@ class Token {
      * @throws LexerError if string is malformed or unterminated
      */
     function readString(stringStart:Position):Token {
+        final quote = input.uCharCodeAt(pos); // " or `
         advance(); // Skip opening quote
         final buf = new loreline.TextUnits.TextUnitsBuf();
         final attachments = new Array<LStringAttachment>();
@@ -3398,12 +3405,12 @@ class Token {
                 escaped = true;
                 advance();
             }
-            else if (c == '"'.code && tagStart == -1) {
+            else if (c == quote && tagStart == -1) {
                 advance();
                 attachments.sort((a, b) -> compareAttachments(a, b));
 
                 return makeToken(LString(
-                    DoubleQuotes, buf.toString(),
+                    quote == '`'.code ? Backticks : DoubleQuotes, buf.toString(),
                     attachments.length > 0 ? attachments : null
                 ), stringStart);
             }
@@ -3529,7 +3536,7 @@ class Token {
 
         while (pos < length && braceLevel > 0) {
 
-            if (input.uCharCodeAt(pos) == '"'.code) {
+            if (isQuoteChar(input.uCharCodeAt(pos))) {
                 final stringPos = new Position(currentLine, currentColumn, pos);
                 tokens.push(readString(stringPos));
                 currentColumn += (pos - stringPos.offset);

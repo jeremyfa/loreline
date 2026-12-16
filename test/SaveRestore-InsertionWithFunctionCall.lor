@@ -10,14 +10,14 @@ function addBonus()
 beat Main
   choice
     Skip
-      "Skipped. calls=$callCount, bonus=$bonus"
+      `Skipped. calls=$callCount, bonus=$bonus`
     + BonusBeat
 
 beat BonusBeat
   addBonus()
   choice
     Claim
-      "Claimed. calls=$callCount, bonus=$bonus"
+      `Claimed. calls=$callCount, bonus=$bonus`
 
 /*
 <test>

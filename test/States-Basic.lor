@@ -8,7 +8,7 @@ character barista
 
 beat OrderDrink
 
-  "Remaining: coffeeBeans=$coffeeBeans milk=$milk"
+  `Remaining: coffeeBeans=$coffeeBeans milk=$milk`
 
   if coffeeBeans <= 0
     barista: I'm sold out, what a day!

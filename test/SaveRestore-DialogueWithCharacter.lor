@@ -3,9 +3,9 @@ character Alice
   name: "Alice"
 
 beat Main
-  Alice: "Hello there"
-  "Narration text"
-  Alice: "Goodbye"
+  Alice: `Hello there`
+  `Narration text`
+  Alice: `Goodbye`
 
 /*
 <test>

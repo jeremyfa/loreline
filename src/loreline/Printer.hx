@@ -272,19 +272,23 @@ class Printer {
     }
 
     /**
-     * Renders a string literal as plain text (no surrounding quotes, no comments),
-     * with real newlines replaced by \n escapes. Used for translation placeholder text.
+     * Renders a string literal as a line of text (no comments), with real
+     * newlines replaced by \n escapes. Used for translation placeholder text.
+     * Double quotes are kept, as they show with the line. Backticks are left
+     * out, like double quotes were before they showed.
      */
     public function printStringLiteralAsText(str:NStringLiteral):String {
         final saved = enableComments;
         enableComments = false;
         clear();
         _beginLine = 1;
+        final quote = (str.quotes == DoubleQuotes ? '"' : '');
+        write(quote);
         for (i in 0...str.parts.length) {
             final part = str.parts[i];
             switch (part.partType) {
                 case Raw(text):
-                    if (str.quotes == DoubleQuotes) writeQuotedRaw(text);
+                    if (str.quotes != Unquoted) writeQuotedRaw(text);
                     else writeUnquotedRaw(text);
                 case Expr(expr):
                     final canBeSimple = isSimpleInterpolationExpr(expr) && !continuesInterpolation(i + 1 < str.parts.length ? str.parts[i + 1] : null);
@@ -298,6 +302,7 @@ class Printer {
                     write('>');
             }
         }
+        write(quote);
         enableComments = saved;
         var result = StringTools.trim(toString());
         result = result.split("\n").join("\\n");
@@ -1054,10 +1059,11 @@ class Printer {
      * @param surroundWithQuotes Whether to add quotation marks
      */
     function printStringLiteral(str:NStringLiteral) {
-        final surroundWithQuotes = (str.quotes == DoubleQuotes);
+        final surroundWithQuotes = (str.quotes != Unquoted);
+        final quote = (str.quotes == Backticks ? '`' : '"');
         if (surroundWithQuotes) {
             printLeadingComments(str);
-            write('"');
+            write(quote);
         }
         for (i in 0...str.parts.length) {
             final part = str.parts[i];
@@ -1085,7 +1091,7 @@ class Printer {
             }
         }
         if (surroundWithQuotes) {
-            write('"');
+            write(quote);
             printTrailingComments(str);
         } else {
             printHashTrailingComments(str);
@@ -1439,7 +1445,7 @@ class Printer {
             final str:NStringLiteral = cast node;
             // Only unquoted strings have structural newlines (multiline continuation).
             // Quoted strings have embedded newlines that are part of the content.
-            if (str.quotes == DoubleQuotes) return false;
+            if (str.quotes != Unquoted) return false;
             for (part in str.parts) {
                 switch (part.partType) {
                     case Raw(text):

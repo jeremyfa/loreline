@@ -4,10 +4,10 @@ state
   value: 0
 
 beat Main
-  "Before choice, runs = $runs"
+  `Before choice, runs = $runs`
   choice
     Direct
-      "Direct picked. runs = $runs, value = $value"
+      `Direct picked. runs = $runs, value = $value`
     + SideEffectBeat
 
 beat SideEffectBeat
@@ -15,7 +15,7 @@ beat SideEffectBeat
   value += 10
   choice
     Inserted
-      "Inserted picked. runs = $runs, value = $value"
+      `Inserted picked. runs = $runs, value = $value`
 
 /*
 <test>

@@ -1,0 +1,54 @@
+// Backticks delimit a string like double quotes, in text and in values: the
+// text stays literal (no dialogue, no trailing condition).
+
+character barista
+  name: `Alex`
+//      ^^^^^^ string.quoted.other.backtick
+  title: "Head barista"
+//       ^^^^^^^^^^^^^^ string.quoted.double
+
+state
+  code: `42`
+//      ^^^^ string.quoted.other.backtick
+  items: [`espresso`, "latte", tea]
+//        ^^^^^^^^^^ string.quoted.other.backtick
+//                    ^^^^^^^ string.quoted.double
+
+beat Start
+  `Note: shown as is.`
+//^^^^^^^^^^^^^^^^^^^^ string.quoted.other.backtick
+//     ^ - keyword.operator.type.annotation
+  `Go outside if tired`
+//^^^^^^^^^^^^^^^^^^^^^ string.quoted.other.backtick
+//            ^^ - keyword.control
+  `Escaped \`tick\` and "quotes"` // note
+//^^^^^^^^^ string.quoted.other.backtick
+//         ^^ constant.character.escape
+//                      ^^^^^^^^^ string.quoted.other.backtick
+//                                ^^^^^^^ comment.line.double-slash
+  `Tick with $code inside` -> End
+//^^^^^^^^^^^ string.quoted.other.backtick
+//           ^ punctuation.definition.block.begin
+//                         ^^ keyword.control.flow
+  barista: `Hi: there`
+//^^^^^^^ entity.name.class
+//       ^ keyword.operator.type.annotation
+//         ^^^^^^^^^^^ string.quoted.other.backtick
+  `Code` is written between backticks.
+//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string.unquoted
+  special := `Wake Up`
+//           ^^^^^^^^^ string.quoted.other.backtick
+  greeting = `Hello` + "you"
+//           ^^^^^^^ string.quoted.other.backtick
+//                     ^^^^^ string.quoted.double
+  if barista.name == `Alex`
+//                   ^^^^^^ string.quoted.other.backtick
+    Matched.
+  choice
+    `Go outside if tired`
+//  ^^^^^^^^^^^^^^^^^^^^^ string.quoted.other.backtick
+//              ^^ - keyword.control
+      Fresh air.
+
+beat End
+  Done.

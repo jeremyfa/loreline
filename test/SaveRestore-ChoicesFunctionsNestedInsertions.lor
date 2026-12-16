@@ -9,9 +9,9 @@ beat Start
     Base 1
     +InnerOptions
     Base 2
-      "Enabled: $choices()"
-      "All: $choices_all()"
-      "Disabled: $choices_disabled()"
+      `Enabled: $choices()`
+      `All: $choices_all()`
+      `Disabled: $choices_disabled()`
 
 beat InnerOptions
   choice
@@ -20,8 +20,8 @@ beat InnerOptions
     +Summarize
 
 beat Summarize
-  "So far: $choices()"
-  "So far all: $choices_all()"
+  `So far: $choices()`
+  `So far all: $choices_all()`
 
 /*
 <test>

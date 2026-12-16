@@ -9,10 +9,10 @@ beat Main
   Now local is $localVal.
   choice
     Show
-      "Final: $localVal"
+      `Final: $localVal`
     Double
       localVal *= 2
-      "Final: $localVal"
+      `Final: $localVal`
 
 beat Increment
   localVal += 3

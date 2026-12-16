@@ -3,9 +3,9 @@ character barista
 
 beat menu
   The cafe smells absolutely wonderful! #intro
-  barista: "Welcome to our cafe!" #welcome
+  barista: `Welcome to our cafe!` #welcome
   choice
     Order coffee #opt-order
       barista: One coffee coming up. #order-reply
-    "Just looking" #opt-look
-      "Take your time." #look-reply
+    `Just looking` #opt-look
+      `Take your time.` #look-reply

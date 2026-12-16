@@ -8,7 +8,7 @@ beat Start
     Option B if false
     Option C
       result := choices()
-      "Result: $result"
+      `Result: $result`
 
 /*
 <test>

@@ -337,6 +337,35 @@ A type-switch dispatcher that routes each AST node to its specific handler:
 | `NCall`              | `evalCall`           |
 | `NTransition`        | `evalTransition`     |
 
+### Delimited Text: Double Quotes and Backticks
+
+A string literal is `Unquoted`, `DoubleQuotes` or `Backticks`
+(`NStringLiteral.quotes`). The lexer reads `"..."` and `` `...` `` the same way:
+a string closes on the character that opened it, `\` escapes the delimiter, and
+a delimiter followed by more text on the line is a plain character of unquoted
+text (`"Madness!" she cried`, `` `Code` is written here ``). Inside a delimited
+string, the text is literal: a colon doesn't make a dialogue and a trailing
+`if` is not a condition.
+
+The two delimiters only differ in the text a story displays: a text, a
+dialogue, or a choice option. `evaluateLine` evaluates those, and when the
+literal is `DoubleQuotes` it adds the quotes around the result and moves every
+`TextTag` offset by one character. Backticks show nothing. A translated line
+follows the delimiters of its translation, as it is the translated literal
+that is evaluated.
+
+Everywhere else (fields of `state` and `character`, `:=`, `=`, array items,
+expressions, conditions), both delimiters make a string and neither shows:
+`"42"` and `` `42` `` are the text `42`. `evaluateString` never adds quotes.
+
+Before 0.13, double quotes showed nothing in displayed text either.
+`loreline migrate-quotes story.lor` (`AstUtils.migrateQuotedText`) rewrites the
+displayed text written entirely between double quotes with backticks, in a
+story and its imports, so that it shows the same.
+
+Lorscript function code keeps its own string literals (`"..."` and `'...'`),
+without backticks.
+
 ---
 
 ## 7. Beat Transitions and Subroutine Calls

@@ -6,7 +6,7 @@ state
 beat Main
   choice
     Direct
-      "Direct. outer=$outerRuns, inner=$innerRuns"
+      `Direct. outer=$outerRuns, inner=$innerRuns`
     + OuterBeat
 
 beat OuterBeat
@@ -15,14 +15,14 @@ beat OuterBeat
     GoInner
       choice
         InnerDirect
-          "InnerDirect. outer=$outerRuns, inner=$innerRuns"
+          `InnerDirect. outer=$outerRuns, inner=$innerRuns`
         + InnerBeat
 
 beat InnerBeat
   innerRuns += 1
   choice
     InnerInserted
-      "InnerInserted. outer=$outerRuns, inner=$innerRuns"
+      `InnerInserted. outer=$outerRuns, inner=$innerRuns`
 
 /*
 <test>

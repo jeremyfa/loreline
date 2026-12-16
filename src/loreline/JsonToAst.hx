@@ -588,6 +588,7 @@ class JsonToAst {
     static function quotesFromString(s:String):Quotes {
         return switch s {
             case "DoubleQuotes": DoubleQuotes;
+            case "Backticks": Backticks;
             case _: Unquoted;
         }
     }

@@ -6,25 +6,25 @@ state
 beat Main
   choice
     Direct
-      "Direct. l1=$l1, l2=$l2"
+      `Direct. l1=$l1, l2=$l2`
     + Level1
 
 beat Level1
   l1 += 1
-  "L1 dialogue. l1=$l1, l2=$l2"
+  `L1 dialogue. l1=$l1, l2=$l2`
   choice
     L1Pick
       choice
         InnerDirect
-          "InnerDirect. l1=$l1, l2=$l2"
+          `InnerDirect. l1=$l1, l2=$l2`
         + Level2
 
 beat Level2
   l2 += 1
-  "L2 dialogue. l1=$l1, l2=$l2"
+  `L2 dialogue. l1=$l1, l2=$l2`
   choice
     L2Pick
-      "L2Pick. l1=$l1, l2=$l2"
+      `L2Pick. l1=$l1, l2=$l2`
 
 /*
 <test>

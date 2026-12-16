@@ -4,7 +4,7 @@ state
 
 choice
   Go outside if tired           // choice shown only when tired is true
-  "Go outside if tired"         // choice text is literally "Go outside if tired"
+  `Go outside if tired`         // choice text is literally "Go outside if tired"
 
 /*
 <test>

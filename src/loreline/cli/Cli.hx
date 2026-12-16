@@ -154,6 +154,12 @@ class Cli {
                     else
                         fail('Missing file argument');
 
+                case 'migrate-quotes':
+                    if (args.length >= 2)
+                        migrateQuotes(args[1]);
+                    else
+                        fail('Missing file argument');
+
                 case 'lsp':
                     lsp(args.slice(1));
 
@@ -374,6 +380,7 @@ class Cli {
         print("");
         print(" " + "test".bold() + " " + "story.lor".underline() + "|".gray() + "folder".underline() + "  run the test cases written in the stories");
         print(" " + "version".bold() + "  print the version of loreline");
+        print(" " + "migrate-quotes".bold() + " " + "story.lor".underline() + "  write the text between double quotes of the story and its imports between backticks, to show it as before 0.13");
         print(" " + "benchmark".bold() + " " + "story.lor".underline() + " " + "[iterations]".gray() + "  compare source parsing vs fromJson (AST cache) speed");
         print(" " + "benchmark-when".bold() + " " + "[--variant all]".gray() + " " + "[--concepts N]".gray() + " " + "[--picks N]".gray() + " " + "[--prepare]".gray() + "  measure when blocks on a generated bark system");
         print(" " + "ifid".bold() + "  print a new IFID, the identifier of a story for the Treaty of Babel");
@@ -1378,6 +1385,41 @@ class Cli {
                 printStackTrace(false, CallStack.exceptionStack());
             }
             #end
+            fail(e, file);
+        }
+
+    }
+
+    /**
+     * Rewrites a story and the files it imports so that they show the same
+     * text as before 0.13: a text, dialogue or choice option written entirely
+     * between double quotes gets backticks instead, as double quotes now show.
+     */
+    function migrateQuotes(file:String) {
+
+        if (!FileSystem.exists(file) || FileSystem.isDirectory(file))
+            fail('Invalid file: $file');
+
+        try {
+            final script = Loreline.parse(File.getContent(file), file, handleFile);
+            // The positions of a file's texts only make sense in that file
+            final files = [file].concat(new Lens(script).getImportedPaths(file));
+            final changed:Array<String> = [];
+            for (path in files) {
+                final fileContent = File.getContent(path);
+                final fileScript = Loreline.parse(fileContent, path, handleFile);
+                final migrated = AstUtils.migrateQuotedText(fileContent, fileScript, false);
+                if (migrated != fileContent) {
+                    File.saveContent(path, migrated);
+                    changed.push(path);
+                }
+            }
+            if (changed.length > 0)
+                print('Quotes migrated in: ' + changed.join(', '));
+            else
+                print('Nothing to migrate');
+        }
+        catch (e:Any) {
             fail(e, file);
         }
 

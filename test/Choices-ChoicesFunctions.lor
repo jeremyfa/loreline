@@ -8,7 +8,7 @@ beat Start
     Option B if false
     Option C
       available := choices()
-      "Available when C was chosen: $available"
+      `Available when C was chosen: $available`
 
 /*
 <test>

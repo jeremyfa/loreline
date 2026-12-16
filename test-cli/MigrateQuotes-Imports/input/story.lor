@@ -1,0 +1,16 @@
+import parts/extra
+
+character barista
+  name: "Alex"
+
+state
+  special: "Wake Up"
+
+beat Start
+  "Note: the cafe opens at 8."
+  barista: "Say \"hi\" with `code`" #welcome
+  "Mixed" with more text.
+  label := "kept"
+  choice
+    "Go outside if tired"
+      -> Extra

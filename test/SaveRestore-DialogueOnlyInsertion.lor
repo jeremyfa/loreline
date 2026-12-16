@@ -5,14 +5,14 @@ state
 beat Main
   choice
     Option A
-      "Picked A. seen=$seen"
+      `Picked A. seen=$seen`
     + NoChoiceBeat
     Option B
-      "Picked B. seen=$seen"
+      `Picked B. seen=$seen`
 
 beat NoChoiceBeat
   seen += 1
-  "Side effect dialogue. seen=$seen"
+  `Side effect dialogue. seen=$seen`
 
 /*
 <test>

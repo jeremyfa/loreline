@@ -5,15 +5,15 @@ state
 beat Main
   choice
     Direct
-      "Direct. runs=$runs"
+      `Direct. runs=$runs`
     + InsertedBeat
 
 beat InsertedBeat
   runs += 1
-  "Hello from insertion. runs=$runs"
+  `Hello from insertion. runs=$runs`
   choice
     InnerOption
-      "InnerOption. runs=$runs"
+      `InnerOption. runs=$runs`
 
 /*
 <test>

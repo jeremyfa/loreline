@@ -16,14 +16,14 @@ beat InsertedOptions
     Insertion 2
 
 beat Summarize
-  "List of choices: $choices()"
+  `List of choices: $choices()`
 
 beat OptionBody
   choice
     Alpha
     +PlainGroup
     Beta
-      "Beta chosen, choices were: $choices()"
+      `Beta chosen, choices were: $choices()`
 
 beat PlainGroup
   choice
@@ -36,9 +36,9 @@ beat DisabledInsertion
     +MixedGroup
     Gamma if false
     Delta
-      "All: $choices_all()"
-      "Enabled: $choices()"
-      "Disabled: $choices_disabled()"
+      `All: $choices_all()`
+      `Enabled: $choices()`
+      `Disabled: $choices_disabled()`
 
 beat MixedGroup
   choice

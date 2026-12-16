@@ -1,6 +1,6 @@
 
 beat Start
-  "Tabbed:\there"
+  `Tabbed:\there`
 
 /*
 <test>

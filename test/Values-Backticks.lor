@@ -1,0 +1,56 @@
+// Values don't change: a value written entirely between double quotes is a
+// string without its quotes. Backticks delimit a string in values too, with
+// the same meaning.
+
+character barista
+  name: `Alex`
+  title: "Head barista"
+
+state
+  code: `42`
+  quoted: "42"
+  number: 42
+  items: [`espresso`, "latte", tea]
+  label: \"Wake Up"
+
+beat Start
+  The barista is $barista.name, $barista.title.
+
+  Codes are ${code + 1} and ${quoted + 1}, the number is ${number + 1}.
+
+  Items are ${items[0]}, ${items[1]}, ${items[2]}.
+
+  The label is $label.
+
+  greeting = `Hello`
+  greeting += ", " + `friend`
+  `Greeting: $greeting.`
+
+  special := `Wake Up`
+  The special is $special.
+
+  if barista.name == `Alex` and code == "42"
+    Strings match.
+
+  `Joined: ${`a` + "b"}.`
+
+/*
+<test>
+- expected: |
+    ~ The barista is Alex, Head barista.
+
+    ~ Codes are 421 and 421, the number is 43.
+
+    ~ Items are espresso, latte, tea.
+
+    ~ The label is "Wake Up".
+
+    ~ Greeting: Hello, friend.
+
+    ~ The special is Wake Up.
+
+    ~ Strings match.
+
+    ~ Joined: ab.
+</test>
+*/

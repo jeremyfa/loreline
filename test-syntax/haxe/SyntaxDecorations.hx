@@ -83,9 +83,10 @@ class SyntaxDecorations {
 						offset: text.content.pos.offset,
 						length: text.content.pos.length
 					});
-					if (text.content.quotes == DoubleQuotes) {
+					if (text.content.quotes != Unquoted) {
+						// Double quotes show with the text, backticks are markup
 						result.push({
-							kind: "text-content",
+							kind: text.content.quotes == Backticks ? "text-markup" : "text-content",
 							offset: text.content.pos.offset,
 							length: 1
 						});
@@ -107,9 +108,10 @@ class SyntaxDecorations {
 							case _:
 						}
 					}
-					if (text.content.quotes == DoubleQuotes) {
+					if (text.content.quotes != Unquoted) {
+						// Double quotes show with the text, backticks are markup
 						result.push({
-							kind: "text-content",
+							kind: text.content.quotes == Backticks ? "text-markup" : "text-content",
 							offset: text.content.pos.offset + text.content.pos.length - 1,
 							length: 1
 						});
@@ -136,9 +138,10 @@ class SyntaxDecorations {
 						offset: if (opt.once) opt.pos.offset else opt.text.pos.offset,
 						length: if (opt.once) opt.text.pos.offset - opt.pos.offset + opt.text.pos.length else opt.text.pos.length
 					});
-					if (opt.text.quotes == DoubleQuotes) {
+					if (opt.text.quotes != Unquoted) {
+						// Double quotes show with the text, backticks are markup
 						result.push({
-							kind: "choice-text",
+							kind: opt.text.quotes == Backticks ? "choice-markup" : "choice-text",
 							offset: opt.text.pos.offset,
 							length: 1
 						});
@@ -160,9 +163,10 @@ class SyntaxDecorations {
 							case _:
 						}
 					}
-					if (opt.text.quotes == DoubleQuotes) {
+					if (opt.text.quotes != Unquoted) {
+						// Double quotes show with the text, backticks are markup
 						result.push({
-							kind: "choice-text",
+							kind: opt.text.quotes == Backticks ? "choice-markup" : "choice-text",
 							offset: opt.text.pos.offset + opt.text.pos.length - 1,
 							length: 1
 						});

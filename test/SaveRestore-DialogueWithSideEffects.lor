@@ -5,9 +5,9 @@ state
 
 beat Main
   before += 1
-  "Middle. before=$before, after=$after"
+  `Middle. before=$before, after=$after`
   after += 1
-  "End. before=$before, after=$after"
+  `End. before=$before, after=$after`
 
 /*
 <test>

@@ -3,8 +3,8 @@ character barista
   name: Alex
 
 beat Menu
-  "The cafe smells wonderful." #intro
-  barista: "Welcome! What can I get you?" #welcome
+  `The cafe smells wonderful.` #intro
+  barista: `Welcome! What can I get you?` #welcome
   choice
     Espresso #opt-espresso
       barista: One espresso! #espresso-reply

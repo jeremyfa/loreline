@@ -3,4 +3,4 @@ character barista
 
 beat menu
   The cafe smells wonderful.
-  barista: "Welcome to our cafe!"
+  barista: `Welcome to our cafe!`

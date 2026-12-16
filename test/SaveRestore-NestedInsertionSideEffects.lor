@@ -7,7 +7,7 @@ state
 beat Main
   choice
     Direct
-      "Direct. l1=$level1Runs, l2=$level2Runs, total=$total"
+      `Direct. l1=$level1Runs, l2=$level2Runs, total=$total`
     + Level1
 
 beat Level1
@@ -15,7 +15,7 @@ beat Level1
   total += 10
   choice
     FromLevel1
-      "Level1. l1=$level1Runs, l2=$level2Runs, total=$total"
+      `Level1. l1=$level1Runs, l2=$level2Runs, total=$total`
     + Level2
 
 beat Level2
@@ -23,7 +23,7 @@ beat Level2
   total += 5
   choice
     FromLevel2
-      "Level2. l1=$level1Runs, l2=$level2Runs, total=$total"
+      `Level2. l1=$level1Runs, l2=$level2Runs, total=$total`
 
 /*
 <test>

@@ -50,7 +50,12 @@ class PrinterTests {
         'if a == not b',
         'if not a and b is c',
         'Shown if a is not b',
-        'bob: Hi. if not a'
+        'bob: Hi. if not a',
+        '`Note: shown if tired`',
+        '"Note: shown if tired"',
+        'bob: `Hi there`',
+        'x = `a` + "b"',
+        'if name == `Alex`'
     ];
 
     public static function run(pass:(name:String)->Void, fail:(name:String, error:String)->Void):Void {
@@ -61,7 +66,9 @@ class PrinterTests {
             {name: 'option condition prints back as written', fn: () -> testOptionCondition()},
             {name: 'needed parentheses are added to a tree built without them', fn: () -> testTreeWithoutParens()},
             {name: 'word and symbol operators convert both ways', fn: () -> testWordOperatorConversion()},
-            {name: 'no space at the end of a line', fn: () -> testNoTrailingSpaces()}
+            {name: 'no space at the end of a line', fn: () -> testNoTrailingSpaces()},
+            {name: 'adding and removing quotes keeps what a line shows', fn: () -> testQuoteTools()},
+            {name: 'migrating quotes keeps what a line shows', fn: () -> testMigrateQuotedText()}
         ];
 
         for (test in tests) {
@@ -149,6 +156,78 @@ class PrinterTests {
         for (expected in ['beat Braced {', 'choice {']) {
             expectLine(printed, expected, 'braced form');
         }
+    }
+
+    /**
+     * addQuotes delimits displayed text with backticks and values with double
+     * quotes. removeQuotes takes backticks off displayed text but keeps its
+     * double quotes, which show.
+     */
+    static function testQuoteTools():Void {
+        final source = [
+            'state',
+            '  mood: happy',
+            '',
+            'beat Start',
+            '  Hello there',
+            '  "Shown with quotes"',
+            '  `Shown without`',
+            ''
+        ].join('\n');
+
+        final added = parse(source);
+        AstUtils.addQuotes(added);
+        final printedAdded = new Printer().print(added);
+        expectLine(printedAdded, 'mood: "happy"', 'added quotes');
+        expectLine(printedAdded, '`Hello there`', 'added quotes');
+        expectLine(printedAdded, '"Shown with quotes"', 'added quotes');
+        expectLine(printedAdded, '`Shown without`', 'added quotes');
+
+        final removed = parse(source);
+        AstUtils.removeQuotes(removed);
+        final printedRemoved = new Printer().print(removed);
+        expectLine(printedRemoved, '"Shown with quotes"', 'removed quotes');
+        expectLine(printedRemoved, 'Shown without', 'removed quotes');
+    }
+
+    /**
+     * Text, dialogue and options written between double quotes get backticks,
+     * with inner backticks escaped and inner double quotes unescaped. Values
+     * and mixed text are kept as they are.
+     */
+    static function testMigrateQuotedText():Void {
+        final source = [
+            'character bob',
+            '  name: "Bob"',
+            '',
+            'beat Start',
+            '  "Note: shown"',
+            '  bob: "Say \\"hi\\" with `code`"',
+            '  "Mixed" with more',
+            '  label := "kept"',
+            '  choice',
+            '    "Go if tired"',
+            '      Done.',
+            ''
+        ].join('\n');
+        final expected = [
+            'character bob',
+            '  name: "Bob"',
+            '',
+            'beat Start',
+            '  `Note: shown`',
+            '  bob: `Say "hi" with \\`code\\``',
+            '  "Mixed" with more',
+            '  label := "kept"',
+            '  choice',
+            '    `Go if tired`',
+            '      Done.',
+            ''
+        ].join('\n');
+        final migrated = AstUtils.migrateQuotedText(source, parse(source));
+        if (migrated != expected) throw 'migrated as:\n' + migrated;
+        // Nothing left to migrate the second time
+        if (AstUtils.migrateQuotedText(migrated, parse(migrated)) != migrated) throw 'second migration changed the source';
     }
 
     static function testLines(json:Bool):Void {

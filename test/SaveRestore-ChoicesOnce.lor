@@ -2,13 +2,13 @@
 beat Menu
   choice
     - Espresso
-        "You ordered espresso."
+        `You ordered espresso.`
         -> Menu
     - Latte
-        "You ordered latte."
+        `You ordered latte.`
         -> Menu
     Tea
-        "You ordered tea."
+        `You ordered tea.`
 
 /*
 <test>

@@ -6337,6 +6337,16 @@ class InterpreterContext {
         }
         context.inLine = wasInLine;
         context.lineLanguage = previousLanguage;
+        if (str.quotes == DoubleQuotes) {
+            // Double quotes around a displayed line are part of what it shows.
+            // Backticks are the delimiter that shows nothing.
+            final tags:Array<TextTag> = [for (tag in content.tags) {
+                closing: tag.closing,
+                value: tag.value,
+                offset: tag.offset + 1
+            }];
+            return {text: '"' + content.text + '"', tags: tags};
+        }
         return content;
     }
 

@@ -4,11 +4,11 @@ beat Main
     points: 0
 
   points += 10
-  "Points = $points"
+  `Points = $points`
   choice
     Spend
       points -= 3
-      "Spent. Points = $points"
+      `Spent. Points = $points`
     + Bonus
 
 // Insertion body runs during collection:
@@ -23,7 +23,7 @@ beat Bonus
   points += bonus
   choice
     Claim
-      "Claimed. Points = $points, bonus = $bonus"
+      `Claimed. Points = $points, bonus = $bonus`
 
 /*
 <test>

@@ -6,16 +6,16 @@ state
 beat Main
   choice
     Direct
-      "Direct. before=$before, after=$after"
+      `Direct. before=$before, after=$after`
     + Inserted
 
 beat Inserted
   before += 1
-  "Inserted dialogue. before=$before, after=$after"
+  `Inserted dialogue. before=$before, after=$after`
   after += 1
   choice
     Pick
-      "Pick. before=$before, after=$after"
+      `Pick. before=$before, after=$after`
 
 /*
 <test>

@@ -31,9 +31,9 @@ state
   label: nothing
 
 label := "wow" that is neat
-"Label: $label"
+`Label: $label`
 
-// Standalone quoted strings remain unchanged
+// A standalone quoted string shows its quotes
 "This is still a proper quoted string."
 
 // Escaped opening quote makes the whole line unquoted
@@ -65,7 +65,7 @@ label := "wow" that is neat
 
     ~ Label: "wow" that is neat
 
-    ~ This is still a proper quoted string.
+    ~ "This is still a proper quoted string."
 
     ~ "This will be displayed with the double quotes included."
 </test>

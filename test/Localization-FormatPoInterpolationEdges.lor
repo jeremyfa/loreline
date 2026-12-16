@@ -3,11 +3,11 @@ state
   count: 3
 
 beat Start
-  "Simple has $count items" #simple
-  "Complex makes ${count * 2} pairs" #complex
-  "Dollar shows $$5 bucks" #dollar
-  "Mixed combo $$${count}" #mixed
-  "End with $count!" #end
+  `Simple has $count items` #simple
+  `Complex makes ${count * 2} pairs` #complex
+  `Dollar shows $$5 bucks` #dollar
+  `Mixed combo $$${count}` #mixed
+  `End with $count!` #end
 
 /*
 <test>

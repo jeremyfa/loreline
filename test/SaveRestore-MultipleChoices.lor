@@ -17,7 +17,7 @@ beat Start
     Continue -> Ending
 
 beat Ending
-  "Final mood: $mood"
+  `Final mood: $mood`
 
 /*
 <test>

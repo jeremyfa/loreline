@@ -7,18 +7,18 @@ beat Main
   choice
     Direct
       cycle
-        "First visit direct"
+        `First visit direct`
       --
-        "Return visit direct"
+        `Return visit direct`
     + Inserted
 
 beat Inserted
   choice
     Pick
       cycle
-        "First visit pick"
+        `First visit pick`
       --
-        "Return visit pick"
+        `Return visit pick`
 
 /*
 <test>

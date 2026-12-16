@@ -8,12 +8,12 @@ else
   You failed.
 
 if getScore() >= 90
-  "Grade: A"
+  `Grade: A`
 else
   if getScore() >= 70
-    "Grade: B"
+    `Grade: B`
   else
-    "Grade: C"
+    `Grade: C`
 
 /*
 <test>

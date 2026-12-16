@@ -8,12 +8,12 @@ beat Start
     Base 1
     +InsertedOptions
     Base 2
-      "Enabled: $choices()"
-      "All: $choices_all()"
-      "Disabled: $choices_disabled()"
+      `Enabled: $choices()`
+      `All: $choices_all()`
+      `Disabled: $choices_disabled()`
 
 beat InsertedOptions
-  "Preparing options."
+  `Preparing options.`
   choice
     Ins 1
     Ins 2 if false

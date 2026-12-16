@@ -17,7 +17,7 @@ beat InnerOptions
     +Summarize
 
 beat Summarize
-  "Choices so far: $choices()"
+  `Choices so far: $choices()`
 
 beat MidNested
   choice
@@ -44,9 +44,9 @@ beat MixedInner
     +SummarizeAll
 
 beat SummarizeAll
-  "All: $choices_all()"
-  "Enabled: $choices()"
-  "Disabled: $choices_disabled()"
+  `All: $choices_all()`
+  `Enabled: $choices()`
+  `Disabled: $choices_disabled()`
 
 beat TripleNested
   choice

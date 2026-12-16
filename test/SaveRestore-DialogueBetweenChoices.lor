@@ -5,12 +5,12 @@ beat Main
     First B -> AfterFirst
 
 beat AfterFirst
-  "Between choices"
+  `Between choices`
   choice
     Second A
-      "Picked second A"
+      `Picked second A`
     Second B
-      "Picked second B"
+      `Picked second B`
 
 /*
 <test>

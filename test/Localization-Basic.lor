@@ -3,8 +3,8 @@ character barista
   name: Alex
 
 beat Menu
-  "The cafe smells wonderful." #intro
-  barista: "Welcome! What can I get you?" #welcome
+  `The cafe smells wonderful.` #intro
+  barista: `Welcome! What can I get you?` #welcome
   choice
     Espresso #opt-espresso
       barista: One espresso! #espresso-reply
@@ -13,7 +13,7 @@ beat Menu
 
 beat Escape
   This has a literal ##hashtag in text.
-  barista: "Use \#escaped for literal hash."
+  barista: `Use \#escaped for literal hash.`
 
 /*
 <test>

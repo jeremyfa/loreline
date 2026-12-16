@@ -4,7 +4,7 @@ state
   name: "world"
 
 beat Start
-  "Result is ${greeting + " " + name}"
+  `Result is ${greeting + " " + name}`
 
 /*
 <test>

@@ -14,18 +14,23 @@ using loreline.TextUnits;
 #end
 class AstUtils {
 
-    /** Add double quotes to all unquoted string literals in the AST. */
+    /**
+     * Delimit all unquoted string literals in the AST: with backticks for the
+     * text a story displays (so that nothing more shows), with double quotes
+     * for values.
+     */
     public static function addQuotes(node:AstNode):Void {
-        node.each((child, _) -> {
+        node.each((child, parent) -> {
             if (Std.isOfType(child, NStringLiteral)) {
                 final str:NStringLiteral = cast child;
                 if (str.quotes == Unquoted) {
-                    str.quotes = DoubleQuotes;
+                    str.quotes = isDisplayedText(str, parent) ? Backticks : DoubleQuotes;
+                    final quote = str.quotes == Backticks ? '`'.code : '"'.code;
                     // Transform raw parts: remove unquoted-only escapes, add quoted-only escapes
                     for (i in 0...str.parts.length) {
                         switch (str.parts[i].partType) {
                             case Raw(text):
-                                str.parts[i].partType = Raw(unquotedRawToQuotedRaw(text));
+                                str.parts[i].partType = Raw(unquotedRawToQuotedRaw(text, quote));
                             case _:
                         }
                     }
@@ -34,12 +39,16 @@ class AstUtils {
         });
     }
 
-    /** Remove double quotes from string literals that don't strictly need them. */
+    /**
+     * Remove the delimiters of string literals that don't strictly need them.
+     * The double quotes of a displayed text are kept: they show with it.
+     */
     public static function removeQuotes(node:AstNode):Void {
-        node.each((child, _) -> {
+        node.each((child, parent) -> {
             if (Std.isOfType(child, NStringLiteral)) {
                 final str:NStringLiteral = cast child;
-                if (str.quotes == DoubleQuotes) {
+                if (str.quotes == Backticks || (str.quotes == DoubleQuotes && !isDisplayedText(str, parent))) {
+                    final quote = str.quotes == Backticks ? '`'.code : '"'.code;
                     // Concatenate all raw text to check safety
                     var fullText = "";
                     for (part in str.parts) {
@@ -53,7 +62,7 @@ class AstUtils {
                         for (i in 0...str.parts.length) {
                             switch (str.parts[i].partType) {
                                 case Raw(text):
-                                    str.parts[i].partType = Raw(quotedRawToUnquotedRaw(text));
+                                    str.parts[i].partType = Raw(quotedRawToUnquotedRaw(text, quote));
                                 case _:
                             }
                         }
@@ -363,6 +372,71 @@ class AstUtils {
         return result;
     }
 
+    /**
+     * Rewrites a source so that it shows the same text with the double quotes
+     * of displayed text showing: each text, dialogue or choice option written
+     * entirely between double quotes gets backticks instead, which delimit the
+     * same text without showing. Values are not changed. The rest of the
+     * source is kept as is.
+     * @param content The source of the script
+     * @param node The script parsed from that source
+     * @param includeImports Whether to also rewrite texts of imported scripts
+     * (their positions only make sense in their own file)
+     * @return The rewritten source
+     */
+    public static function migrateQuotedText(content:String, node:AstNode, includeImports:Bool = true):String {
+        final literals:Array<NStringLiteral> = [];
+
+        final eachFn:((Node, Node) -> Void) -> Void =
+            (!includeImports && Std.isOfType(node, Script))
+                ? (cast(node, Script)).eachExcludingImported
+                : node.each;
+
+        eachFn((child, parent) -> {
+            if (Std.isOfType(child, NStringLiteral)) {
+                final str:NStringLiteral = cast child;
+                if (str.quotes == DoubleQuotes && isDisplayedText(str, parent)) {
+                    final start = str.pos.offset;
+                    final end = str.pos.offset + str.pos.length - 1;
+                    if (end > start && content.uCharCodeAt(start) == '"'.code && content.uCharCodeAt(end) == '"'.code) {
+                        literals.push(str);
+                    }
+                }
+            }
+        });
+
+        if (literals.length == 0) return content;
+
+        // From the end of the source, so that earlier offsets stay right
+        literals.sort((a, b) -> b.pos.offset - a.pos.offset);
+        var result = content;
+        for (str in literals) {
+            final start = str.pos.offset;
+            final end = str.pos.offset + str.pos.length - 1;
+            final buf = new TextUnitsBuf();
+            buf.addChar('`'.code);
+            var i = start + 1;
+            while (i < end) {
+                final c = result.uCharCodeAt(i);
+                if (c == '\\'.code && i + 1 < end) {
+                    final next = result.uCharCodeAt(i + 1);
+                    // A double quote needs no escape between backticks
+                    if (next != '"'.code) buf.addChar(c);
+                    buf.addChar(next);
+                    i += 2;
+                }
+                else {
+                    if (c == '`'.code) buf.addChar('\\'.code);
+                    buf.addChar(c);
+                    i++;
+                }
+            }
+            buf.addChar('`'.code);
+            result = result.uSubstr(0, start) + buf.toString() + result.uSubstr(end + 1);
+        }
+        return result;
+    }
+
     /** Check if a source line contains a hash comment (# followed by word chars, not preceded by \). */
     static function lineHasHashComment(line:String):Bool {
         final length = line.uLength();
@@ -536,12 +610,24 @@ class AstUtils {
     // -- Private helpers ---------------------------------------------
 
     /**
+     * Whether a string literal is the text of a line the story displays: a
+     * text, a dialogue or a choice option. Double quotes show with such text.
+     */
+    static function isDisplayedText(str:NStringLiteral, parent:Node):Bool {
+        if (parent == null) return false;
+        if (Std.isOfType(parent, NTextStatement)) return (cast(parent, NTextStatement)).content == str;
+        if (Std.isOfType(parent, NDialogueStatement)) return (cast(parent, NDialogueStatement)).content == str;
+        if (Std.isOfType(parent, NChoiceOption)) return (cast(parent, NChoiceOption)).text == str;
+        return false;
+    }
+
+    /**
      * Transform a Raw text part from unquoted to quoted context.
      * - Remove unquoted-only escapes: \= -> =, \{ -> {, \X -> X (for X not in {n,t,r,\,<})
-     * - Add quoted-only escapes: " -> \"
+     * - Add quoted-only escapes: the delimiter (" or `) gets a backslash
      * - Keep shared escapes: \n, \t, \r, \\, \<, $$
      */
-    static function unquotedRawToQuotedRaw(text:String):String {
+    static function unquotedRawToQuotedRaw(text:String, quote:Int):String {
         var result = new StringBuf();
         var i = 0;
         while (i < text.length) {
@@ -549,7 +635,7 @@ class AstUtils {
             if (c == '\\'.code && i + 1 < text.length) {
                 final next = text.charCodeAt(i + 1);
                 // Shared escapes, keep as-is
-                if (next == 'n'.code || next == 't'.code || next == 'r'.code || next == '\\'.code || next == '<'.code) {
+                if (next == 'n'.code || next == 't'.code || next == 'r'.code || next == '\\'.code || next == '<'.code || next == quote) {
                     result.addChar(c);
                     result.addChar(next);
                     i += 2;
@@ -558,9 +644,10 @@ class AstUtils {
                     result.addChar(next);
                     i += 2;
                 }
-            } else if (c == '"'.code) {
+            } else if (c == quote) {
                 // Add quoted-only escape
-                result.add('\\"');
+                result.addChar('\\'.code);
+                result.addChar(c);
                 i++;
             } else {
                 result.addChar(c);
@@ -572,17 +659,17 @@ class AstUtils {
 
     /**
      * Transform a Raw text part from quoted to unquoted context.
-     * - Remove quoted-only escapes: \" -> "
+     * - Remove quoted-only escapes: a backslash before the delimiter (" or `)
      * - Keep shared escapes: \n, \t, \r, \\, \<, $$
      */
-    static function quotedRawToUnquotedRaw(text:String):String {
+    static function quotedRawToUnquotedRaw(text:String, quote:Int):String {
         var result = new StringBuf();
         var i = 0;
         while (i < text.length) {
             final c = text.charCodeAt(i);
             if (c == '\\'.code && i + 1 < text.length) {
                 final next = text.charCodeAt(i + 1);
-                if (next == '"'.code) {
+                if (next == quote) {
                     // Quoted-only escape, remove backslash
                     result.addChar(next);
                     i += 2;
@@ -618,7 +705,7 @@ class AstUtils {
         // Starts with problematic characters
         if (firstChar == '('.code || firstChar == '['.code || firstChar == '{'.code ||
             firstChar == '}'.code || firstChar == ']'.code || firstChar == ':'.code ||
-            firstChar == '='.code) return false;
+            firstChar == '='.code || firstChar == '"'.code || firstChar == '`'.code) return false;
 
         // Starts with comment
         if (text.length >= 2 && firstChar == '/'.code) {
