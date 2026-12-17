@@ -2051,7 +2051,8 @@ jobs:
           if command -v unzip >/dev/null 2>&1; then
             unzip -qo loreline-sdl3.zip -d loreline-sdl3
           else
-            7z x -y -oloreline-sdl3 loreline-sdl3.zip >/dev/null
+            # 7z rejects the Linux .so symlinks (exit 2); Windows does not need them
+            7z x -y -oloreline-sdl3 '-xr!*.so' '-xr!*.so.*' loreline-sdl3.zip >/dev/null
           fi
           cd loreline-sdl3
           chmod +x build-*.sh 2>/dev/null || true
