@@ -363,12 +363,15 @@ class Loreline {
     }
 
     /**
-     * Computes a relative path from `fromDir` to `toPath`, both expected to be
-     * normalized absolute paths. Returns a forward-slash-separated relative path.
+     * Computes a relative path from `fromDir` to `toPath`: two absolute paths,
+     * or two paths relative to the same folder. Returns a
+     * forward-slash-separated relative path.
      */
     static function relativePath(fromDir:String, toPath:String):String {
         final from = Path.normalize(fromDir);
         final to = Path.normalize(toPath);
+        // Already in the folder both paths are relative to: nothing to go up from
+        if (from == '' || from == '.') return to != '' ? to : '.';
         final fromParts = from.split('/');
         final toParts = to.split('/');
         var commonLen = 0;
